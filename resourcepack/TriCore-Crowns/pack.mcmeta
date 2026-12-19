@@ -1,0 +1,10 @@
+{
+  "pack": {
+    "pack_format": 88,
+    "supported_formats": {
+      "min_inclusive": 88,
+      "max_inclusive": 120
+    },
+    "description": "TriCore \u2014 crowns, weapon styles & tomes"
+  }
+}

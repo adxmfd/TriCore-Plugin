@@ -1,0 +1,17 @@
+name: CivilizationWorldGen
+version: '${version}'
+main: com.civworld.CivilizationWorldGenPlugin
+api-version: '26.2'
+author: TriCore
+description: Custom overworld generation — two large continents plus a small central neutral island, with vanilla-feel terrain, caves, decorations and structures.
+
+commands:
+  civworld:
+    description: CivilizationWorldGen admin commands.
+    usage: "/civworld <reload|info>"
+    permission: civworld.admin
+
+permissions:
+  civworld.admin:
+    description: Manage CivilizationWorldGen (reload config, inspect layout).
+    default: op

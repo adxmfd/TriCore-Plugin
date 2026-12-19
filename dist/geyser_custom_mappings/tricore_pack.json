@@ -1,0 +1,213 @@
+{
+  "format_version": "2",
+  "items": {
+    "minecraft:paper": [
+      {
+        "bedrock_identifier": "geyser_custom:crown_gold",
+        "model": "tricore:crown_gold",
+        "display_name": "Gold Crown",
+        "bedrock_options": {
+          "icon": "tricore_crown_gold",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "equipment",
+          "creative_group": "itemGroup.name.helmet",
+          "protection_value": 0
+        },
+        "components": {
+          "minecraft:max_stack_size": 1,
+          "minecraft:equippable": {
+            "slot": "head"
+          }
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:crown_diamond",
+        "model": "tricore:crown_diamond",
+        "display_name": "Diamond Crown",
+        "bedrock_options": {
+          "icon": "tricore_crown_diamond",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "equipment",
+          "creative_group": "itemGroup.name.helmet",
+          "protection_value": 0
+        },
+        "components": {
+          "minecraft:max_stack_size": 1,
+          "minecraft:equippable": {
+            "slot": "head"
+          }
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:crown_netherite",
+        "model": "tricore:crown_netherite",
+        "display_name": "Netherite Crown",
+        "bedrock_options": {
+          "icon": "tricore_crown_netherite",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "equipment",
+          "creative_group": "itemGroup.name.helmet",
+          "protection_value": 0
+        },
+        "components": {
+          "minecraft:max_stack_size": 1,
+          "minecraft:equippable": {
+            "slot": "head"
+          }
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:crown_emerald",
+        "model": "tricore:crown_emerald",
+        "display_name": "Emerald Crown",
+        "bedrock_options": {
+          "icon": "tricore_crown_emerald",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "equipment",
+          "creative_group": "itemGroup.name.helmet",
+          "protection_value": 0
+        },
+        "components": {
+          "minecraft:max_stack_size": 1,
+          "minecraft:equippable": {
+            "slot": "head"
+          }
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:crown_amethyst",
+        "model": "tricore:crown_amethyst",
+        "display_name": "Amethyst Crown",
+        "bedrock_options": {
+          "icon": "tricore_crown_amethyst",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "equipment",
+          "creative_group": "itemGroup.name.helmet",
+          "protection_value": 0
+        },
+        "components": {
+          "minecraft:max_stack_size": 1,
+          "minecraft:equippable": {
+            "slot": "head"
+          }
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:crown_copper",
+        "model": "tricore:crown_copper",
+        "display_name": "Copper Crown",
+        "bedrock_options": {
+          "icon": "tricore_crown_copper",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "equipment",
+          "creative_group": "itemGroup.name.helmet",
+          "protection_value": 0
+        },
+        "components": {
+          "minecraft:max_stack_size": 1,
+          "minecraft:equippable": {
+            "slot": "head"
+          }
+        }
+      }
+    ],
+    "minecraft:tripwire_hook": [
+      {
+        "bedrock_identifier": "geyser_custom:key_blank",
+        "model": "tricore:key_blank",
+        "display_name": "Blank Dungeon Key",
+        "bedrock_options": {
+          "icon": "tricore_key_blank",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "items",
+          "creative_group": ""
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:key_crypt",
+        "model": "tricore:key_crypt",
+        "display_name": "Crypt Key",
+        "bedrock_options": {
+          "icon": "tricore_key_crypt",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "items",
+          "creative_group": ""
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:key_infested",
+        "model": "tricore:key_infested",
+        "display_name": "Infested Key",
+        "bedrock_options": {
+          "icon": "tricore_key_infested",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "items",
+          "creative_group": ""
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:key_ember",
+        "model": "tricore:key_ember",
+        "display_name": "Ember Key",
+        "bedrock_options": {
+          "icon": "tricore_key_ember",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "items",
+          "creative_group": ""
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:key_sculk",
+        "model": "tricore:key_sculk",
+        "display_name": "Sculk Key",
+        "bedrock_options": {
+          "icon": "tricore_key_sculk",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "items",
+          "creative_group": ""
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      },
+      {
+        "bedrock_identifier": "geyser_custom:key_void",
+        "model": "tricore:key_void",
+        "display_name": "Void Key",
+        "bedrock_options": {
+          "icon": "tricore_key_void",
+          "allow_offhand": true,
+          "display_handheld": false,
+          "creative_category": "items",
+          "creative_group": ""
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      }
+    ]
+  }
+}

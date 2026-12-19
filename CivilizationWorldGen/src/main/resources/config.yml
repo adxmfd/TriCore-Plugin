@@ -1,0 +1,73 @@
+# ==========================================================================================
+# CivilizationWorldGen
+# Macro geography is controlled here; Minecraft controls the detailed terrain (surface, caves,
+# decorations, structures, mobs). Changing values only affects NEWLY generated chunks.
+# ==========================================================================================
+
+world:
+  name: civilization
+  # Create + load the world automatically on enable if it does not exist yet. If you prefer to
+  # create it yourself (Multiverse, or bukkit.yml worlds mapping), set this to false.
+  auto-create: true
+  environment: NORMAL          # NORMAL / NETHER / THE_END (use NORMAL for this layout)
+  water-level: 62              # sea level
+  seed-override: 0             # 0 = use the world/server seed; any other value forces that seed
+  debug: false                 # log per-chunk surface-height ranges (first chunks only) for diagnosing terrain
+  border-size: 12000           # world border diameter in blocks (0 = no border). Islands span X ~±4400, so
+                               # this leaves ~1600 blocks of open/deep ocean beyond the outer coasts.
+
+# ------------------------------------------------------------------ islands
+# Islands are ellipses (radius-x / radius-z) whose coastlines are distorted by noise. The usable
+# coastline sits a little inside the nominal radius (about 0.6 x coast.transition-width) because the
+# land descends to the waterline across the transition zone.
+
+west-island:
+  center-x: -2700
+  center-z: 0
+  radius-x: 1700    # facing (east) edge at X=-1000 → ~700-block nominal gap to the neutral island
+  radius-z: 2300
+
+east-island:
+  center-x: 2700
+  center-z: 0
+  radius-x: 1700    # facing (west) edge at X=+1000 → ~700-block nominal gap to the neutral island
+  radius-z: 2300
+
+neutral-island:
+  center-x: 0
+  center-z: 0
+  radius-x: 300     # clearly smaller than the ~1700x2300 main islands, and visually isolated
+  radius-z: 300
+
+# ------------------------------------------------------------------ coastline
+coast:
+  # Width (blocks) of the smooth land->sea transition. Larger = gentler, wider beaches.
+  transition-width: 250
+  # Coastline distortion noise. "scale" is frequency: SMALLER = broader shapes, LARGER = finer wiggle.
+  # "strength" is how far (in blocks) that octave can move the coastline.
+  large-noise-scale: 0.00060
+  large-noise-strength: 170.0
+  detail-noise-scale: 0.00300
+  detail-noise-strength: 45.0
+  # Asymmetric clamp (blocks): bays (inward) can be deep, peninsulas (outward) are capped so islands
+  # can never merge. Outward is kept below the coastline inset so a peninsula's waterline can never cross
+  # the nominal island edge — the ~700-block nominal gaps stay open as ~740+ blocks of real water.
+  max-outward: 120.0
+  max-inward: 260.0
+  # Guaranteed minimum open-water channel (blocks) between neighbouring islands. If your radii/gaps
+  # would violate this, outward coastline noise is auto-reduced (and a warning is logged). This is a
+  # hard backstop: land bridges can never generate.
+  min-channel: 400.0
+
+# ------------------------------------------------------------------ terrain (inside islands)
+terrain:
+  base-amplitude: 22.0         # rolling-hill height above sea level
+  mountain-amplitude: 55.0     # extra height in mountainous zones
+  terrain-scale: 0.00550       # frequency of the rolling hills
+  mountain-scale: 0.00160      # frequency of the mountain zones
+
+# ------------------------------------------------------------------ ocean
+ocean:
+  floor-y: 50                  # sea floor near the coasts (shallow water)
+  deep-ocean-y: 30             # sea floor far from land (deep water)
+  deep-ocean-distance: 1200    # blocks beyond the coast over which the floor drops to deep-ocean-y

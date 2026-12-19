@@ -1,0 +1,650 @@
+# =====================================================================================================
+#  TriCore — Monument module
+#  A physical 12-relic progression Monument. Earn a relic → right-click its pedestal → it floats in the
+#  glass forever, the pedestal lights up, energy flows to the Core, and the Core reacts at milestones.
+#
+#  SETUP (no manual coordinates needed — use the in-game tools):
+#    /tricore monument setup <relic> regionpos1     (look at one corner of the pedestal interaction area)
+#    /tricore monument setup <relic> regionpos2     (look at the opposite corner)
+#    /tricore monument setup <relic> display         (stand where the relic should float, then run)
+#    /tricore monument setup <relic> particle        (optional; defaults to the display point)
+#    /tricore monument lights <relic> add            (look at a block that should light up; repeat)
+#    /tricore monument path   <relic> add            (walk the route to the Core, running this at each point)
+#    /tricore monument path   <relic> preview         (watch the energy path)
+#    /tricore monument debug on                       (show outlines of everything while you set up)
+#
+#  Reload after hand-edits with /tricore monument reload. NOTE: setup commands re-save this file and will
+#  strip these comments — the same keys are documented here for reference.
+# =====================================================================================================
+
+# Apply the custom resource-pack item_model keys (relics.<id>.item.model) to relic items and the Core
+# display. Leave FALSE until you've installed a resource pack with those models — otherwise the items show
+# the missing-texture (purple/black) model. Relics still work fully; they just keep their base item texture.
+use-item-models: false
+
+# Relic counts at which the Core enters stages I, II, III and IV (fully awakened).
+stage-thresholds: [3, 6, 9, 12]
+
+# ---------------------------------------------------------------------------------- global timings / feel
+animation:
+  insert-lock-ticks: 100        # total insertion sequence length (20 ticks = 1s) — pedestal locked meanwhile
+  insert-spiral-ticks: 40       # how long particles spiral inward before the relic "appears"
+  energy-segment-ticks: 12      # ticks the energy pulse takes to travel between two waypoints
+  energy-particles-per-step: 1
+
+display:
+  scale: 0.5                    # default relic size inside the glass (per-relic override: relics.<id>.display-scale)
+  brightness: 15                # 0..15 — light the display so it glows even inside dark glass
+  view-range: 1.0
+  bob-amplitude: 0.14           # blocks up/down
+  bob-cycle-ticks: 70           # ~3.5s per bob cycle
+  rotation-ticks: 300           # ~15s per full spin
+
+effects:
+  animation-period-ticks: 10    # how often the floating displays' transform updates (client interpolates between)
+  ambient-period-ticks: 15      # how often ambient relic/Core particles emit
+  render-radius: 48             # only render effects within this many blocks of a player
+
+protection:
+  displays: true                # relic/Core displays can't be damaged or interacted with
+  lights: true                  # configured pedestal light blocks can't be broken
+  core: true                    # configured Core blocks can't be broken
+  explosions: true              # explosions won't destroy protected Monument blocks
+  bypass-permission: tricore.monument.admin
+
+# ---------------------------------------------------------------------------------- messages (MiniMessage)
+messages:
+  broadcast: "<gold>✦ THE MONUMENT ✦</gold><newline><white><player></white> <gray>has placed the</gray> <relic><gray>.</gray><newline><yellow>Monument Progress: <white><count></white>/<white><total></white>"
+  already-placed: "<red>This relic has already been placed."
+  wrong-pedestal: "<red>This relic does not belong here."
+  not-set-up: "<red>This pedestal isn't configured yet."
+  complete-title: "<gradient:#FFD700:#FFFFFF><bold>THE MONUMENT IS COMPLETE</bold></gradient>"
+  complete-subtitle: "<yellow><count> / <total> RELICS"
+
+# ---------------------------------------------------------------------------------- sounds
+# Each entry: sound (namespaced key like minecraft:block.beacon.activate — preferred — OR an enum name
+# like BLOCK_BEACON_ACTIVATE), volume, pitch.
+sounds:
+  insert-start:    { sound: minecraft:block.respawn_anchor.charge, volume: 1.0, pitch: 0.7 }
+  insert-complete: { sound: minecraft:block.beacon.activate,       volume: 1.0, pitch: 1.0 }
+  relic-appear:    { sound: minecraft:block.amethyst_block.resonate, volume: 1.0, pitch: 1.2 }
+  energy-arrive:   { sound: minecraft:block.beacon.power_select,   volume: 1.0, pitch: 1.0 }
+  stage-up:        { sound: minecraft:entity.player.levelup,       volume: 1.0, pitch: 1.0 }
+  complete:        { sound: minecraft:block.beacon.activate,       volume: 1.0, pitch: 0.6 }
+  core-pulse:      { sound: minecraft:block.amethyst_block.chime,  volume: 0.8, pitch: 0.8 }
+
+# ---------------------------------------------------------------------------------- the Core
+# location / particle-location are filled in by editing this file (or leave blank until you build the Core).
+# Each stage may light blocks, emit particles, toggle a beacon particle-beam, announce, and play a sound.
+core:
+  # location: { world: world, x: 0.5, y: 65.0, z: 0.5 }
+  # particle-location: { world: world, x: 0.5, y: 66.5, z: 0.5 }
+  # Optional floating Core display that appears at appear-stage:
+  # display: { material: NETHER_STAR, model: "tricore:core", scale: 1.0, appear-stage: 2 }
+  # Color-changing "beacon" beam rising from the Core. Position the Core with /tricore monument wand core
+  # (right-click your centre block). This is a particle beam — no vanilla beacon/pyramid required.
+  beam:
+    enabled: true
+    style: beacon           # "beacon" = a REAL beacon beam faked via ProtocolLib packets, colour-cycling (needs
+                            # ProtocolLib; falls back to "display" if absent). Also: "display" (glowing
+                            # BlockDisplay column) or "particle" (DUST column).
+    min-stage: 4            # show once the Monument reaches this stage (4 = only when fully complete; 1 = when it wakes)
+    dormant-block: CRYING_OBSIDIAN  # (beacon) if you physically built a REAL beacon at the Core, it's masked as
+                            # this block (client-side) before min-stage so NO beam shows until the Monument is
+                            # complete. Set to whatever you want the dormant core to look like. Ignored if your
+                            # Core block isn't a real beacon.
+    height: 60              # beam height in blocks
+    hue-cycle-ticks: 200    # ticks per full colour cycle (smaller = faster)
+    block: WHITE_STAINED_GLASS  # (display) the block the beam is made of; its glow outline colour cycles
+    thickness: 0.4          # (display) beam width in blocks
+    particles-per-block: 3  # (particle) density per layer
+    radius: 0.2             # (particle) column radius
+    # To ALSO tint a REAL vanilla beacon's beam via stained glass (optional), point this at the glass block
+    # above the beacon — easiest with /tricore monument setbeacon while looking at it:
+    # glass-block: { world: world, x: 0, y: 0, z: 0 }
+    # glass-cycle-ticks: 8
+  stage-1:
+    lights: []
+    particle: END_ROD
+    particle-amount: 4
+    particle-radius: 1.2
+    beacon: false
+    announce: "<aqua>The Monument stirs… <gray>(Stage I)"
+    sound: minecraft:block.beacon.activate
+  stage-2:
+    lights: []
+    particle: SOUL_FIRE_FLAME
+    particle-amount: 6
+    particle-radius: 1.5
+    beacon: false
+    announce: "<aqua>The Core grows stronger. <gray>(Stage II)"
+    sound: minecraft:block.beacon.power_select
+  stage-3:
+    lights: []
+    particle: SCULK_SOUL
+    particle-amount: 8
+    particle-radius: 1.8
+    beacon: true
+    announce: "<light_purple>The Core is nearly awake. <gray>(Stage III)"
+    sound: minecraft:block.conduit.activate
+  stage-4:
+    lights: []
+    particle: END_ROD
+    particle-amount: 12
+    particle-radius: 2.2
+    beacon: true
+    announce: "<gradient:#FFD700:#FFFFFF>The Monument is fully awakened!</gradient>"
+    sound: minecraft:block.beacon.activate
+
+# ---------------------------------------------------------------------------------- the 12 relics
+# For each relic: item (appearance + PDC-safe identity), particles (ambient theme), and — added by the
+# setup commands — interaction-region, display-location, particle-location, lights and energy-path.
+relics:
+  exploration:
+    slot: 1
+    beam-color: "#55FFFF"
+    item:
+      material: COAST_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#55FFFF:#FFFFFF>Relic of Exploration</gradient>"
+      model: "tricore:relic/exploration"
+      lore:
+        - ""
+        - "<gray>Earned by charting the far"
+        - "<gray>reaches of the world."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: END_ROD
+      secondary: HAPPY_VILLAGER
+      radius: 0.55
+      amount: 2
+
+  dragon:
+    slot: 2
+    beam-color: "#AA00FF"
+    item:
+      material: SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#AA00AA:#FF55FF>Relic of the Dragon</gradient>"
+      model: "tricore:relic/dragon"
+      lore:
+        - ""
+        - "<gray>Torn from the fall of the"
+        - "<gray>Ender Dragon."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: PORTAL              # ender-themed, data-less (DRAGON_BREATH needs extra data in this version)
+      secondary: END_ROD
+      radius: 0.55
+      amount: 2
+
+  nether:
+    slot: 3
+    beam-color: "#FF5500"
+    item:
+      material: RIB_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#FF5500:#FFAA00>Relic of the Nether</gradient>"
+      model: "tricore:relic/nether"
+      lore:
+        - ""
+        - "<gray>Forged in the fires below"
+        - "<gray>the overworld."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: FLAME
+      secondary: SOUL_FIRE_FLAME
+      radius: 0.55
+      amount: 2
+
+  ocean:
+    slot: 4
+    beam-color: "#0088FF"
+    item:
+      material: TIDE_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#0066FF:#55FFFF>Relic of the Ocean</gradient>"
+      model: "tricore:relic/ocean"
+      lore:
+        - ""
+        - "<gray>Recovered from the crushing"
+        - "<gray>depths of the sea."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: BUBBLE
+      secondary: SPLASH
+      radius: 0.55
+      amount: 2
+
+  depths:
+    slot: 5
+    beam-color: "#00CCCC"
+    item:
+      material: WARD_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#113344:#33CCCC>Relic of the Depths</gradient>"
+      model: "tricore:relic/depths"
+      lore:
+        - ""
+        - "<gray>Silent, cold, and taken"
+        - "<gray>from the deep dark."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: SCULK_SOUL
+      secondary: ELECTRIC_SPARK
+      radius: 0.55
+      amount: 2
+
+  fortune:
+    slot: 6
+    beam-color: "#FFD700"
+    item:
+      material: EYE_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#FFD700:#FFF8B0>Relic of Fortune</gradient>"
+      model: "tricore:relic/fortune"
+      lore:
+        - ""
+        - "<gray>A prize for the luckiest"
+        - "<gray>and the boldest."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: HAPPY_VILLAGER
+      secondary: WAX_ON
+      radius: 0.55
+      amount: 2
+
+  unity:
+    slot: 7
+    beam-color: "#55FF55"
+    item:
+      material: HOST_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#55FF55:#CCFFCC>Relic of Unity</gradient>"
+      model: "tricore:relic/unity"
+      lore:
+        - ""
+        - "<gray>Given only to those who"
+        - "<gray>stand together."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: NOTE
+      secondary: END_ROD
+      radius: 0.55
+      amount: 2
+
+  # NOTE: internal id stays "combat" (so the existing pedestal/slot carry over) but this is the Relic of the
+  # Wanderer — earned through villager trades + curing zombie villagers.
+  combat:
+    slot: 8
+    beam-color: "#2ECC71"
+    item:
+      material: EMERALD
+      name: "<gradient:#2ECC71:#A9F5C5>Relic of the Wanderer</gradient>"
+      model: "tricore:relic/combat"
+      lore:
+        - ""
+        - "<gray>Trust earned on the roads,"
+        - "<gray>trade by trade."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: HAPPY_VILLAGER
+      secondary: END_ROD
+      radius: 0.55
+      amount: 2
+
+  ancient:
+    slot: 9
+    beam-color: "#FFDD99"
+    item:
+      material: RAISER_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#AA8844:#FFDD99>Relic of the Ancients</gradient>"
+      model: "tricore:relic/ancient"
+      lore:
+        - ""
+        - "<gray>Older than memory, humming"
+        - "<gray>with lost power."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: ENCHANT
+      secondary: END_ROD
+      radius: 0.55
+      amount: 2
+
+  nature:
+    slot: 10
+    beam-color: "#33CC33"
+    item:
+      material: WILD_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#33AA33:#AAFF55>Relic of Nature</gradient>"
+      model: "tricore:relic/nature"
+      lore:
+        - ""
+        - "<gray>Grown from the living"
+        - "<gray>heart of the wild."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: SPORE_BLOSSOM_AIR
+      secondary: HAPPY_VILLAGER
+      radius: 0.55
+      amount: 2
+
+  trial:
+    slot: 11
+    beam-color: "#22CCCC"
+    item:
+      material: FLOW_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#22AAAA:#AAFFFF>Relic of the Trial</gradient>"
+      model: "tricore:relic/trial"
+      lore:
+        - ""
+        - "<gray>Claimed from the heart of"
+        - "<gray>the trial chambers."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: TRIAL_SPAWNER_DETECTION
+      secondary: END_ROD
+      radius: 0.55
+      amount: 2
+
+  final:
+    slot: 12
+    beam-color: "#FFFFFF"
+    item:
+      material: BOLT_ARMOR_TRIM_SMITHING_TEMPLATE
+      name: "<gradient:#FFFFFF:#FFD700><bold>The Final Relic</bold></gradient>"
+      model: "tricore:relic/final"
+      lore:
+        - ""
+        - "<gray>The last piece. With it, the"
+        - "<gray>Monument awakens."
+        - ""
+        - "<yellow>Monument Relic"
+    particles:
+      primary: END_ROD
+      secondary: FIREWORK          # data-less sparkle (FLASH needs Color data and can't be used for ambient)
+      radius: 0.6
+      amount: 2
+
+# ==========================================================================================
+#  CHALLENGES — how each relic is earned (server-wide progression). Java provides mechanics;
+#  these keys provide balance. All keys are optional (sensible defaults apply if omitted).
+#  Prerequisites gate a challenge until the listed relics are INSERTED.
+# ==========================================================================================
+challenges:
+  # Boss-summon items (Heart of the Tides, Echoing Shard, Bastion/Fortress Fragments, Trial Totem): only ONE of
+  # each exists server-wide at a time. The lock frees automatically the instant that unique item is actually
+  # destroyed/despawns as a dropped entity (lava, void, explosion, the 5-min despawn), so an item that is HELD or
+  # SAFELY STORED in a container keeps the lock and never spawns a duplicate. Nether fragments self-heal (a new
+  # one is earnable once nobody holds one). If an item is ever lost with no removal event (very rare), an admin
+  # can free the lock with:  /tricore monument freesummon <ocean|depths|trial|nether>
+  exploration:
+    enabled: true
+    target: 20                 # biomes required (defaults to the size of the list below)
+    reveal-undiscovered: false # false = show "? ???" for biomes not yet found
+    check-interval-ticks: 40   # how often each player's biome is sampled (>=20)
+    how-to: "Discover the required biomes across the world."
+    biomes:                    # ~half common, ~half uncommon. minecraft biome ids.
+      - plains
+      - forest
+      - birch_forest
+      - taiga
+      - desert
+      - savanna
+      - swamp
+      - snowy_plains
+      - ocean
+      - dark_forest
+      - badlands
+      - jungle
+      - bamboo_jungle
+      - cherry_grove
+      - mangrove_swamp
+      - mushroom_fields
+      - ice_spikes
+      - pale_garden
+      - warm_ocean
+      - deep_dark
+    # A floating hologram on/near a pedestal showing this relic + its live progress (ON by default for every
+    # set-up pedestal; the how-to-obtain shows in chat when you right-click). Set enabled: false to hide just
+    # this one. Position it with /tricore monument setup exploration progressdisplay.
+    progress-display:
+      enabled: true
+      scale: 1.0
+      billboard: CENTER        # CENTER | FIXED | VERTICAL | HORIZONTAL
+      # location: { world: world, x: 0, y: 0, z: 0 }   # set via the setup command
+      # text-inprogress / text-complete / text-awakened accept <title> <current> <target> <howto>
+
+  unity:
+    enabled: true
+    required-players: 8        # unique online players needed (each on a Unity spot)
+    spot-radius: 1.5           # how close to a spot counts as "standing on it"
+    bond-time-seconds: 180     # Stage 2 timer
+    bond-activation-radius: 2.5
+    bond-retry-cooldown-seconds: 60
+    disconnect-behavior: CONTINUE   # PAUSE | CONTINUE | FAIL
+    how-to: "Gather enough players on the Unity spots and complete The Gathering together."
+    # Each participant is assigned ONE random offering from this pool (amount rolled in [min,max]).
+    offerings:
+      - { material: IRON_INGOT, min: 16, max: 32 }
+      - { material: GOLD_INGOT, min: 8, max: 16 }
+      - { material: REDSTONE, min: 24, max: 48 }
+      - { material: LAPIS_LAZULI, min: 16, max: 32 }
+      - { material: AMETHYST_SHARD, min: 12, max: 24 }
+      - { material: COPPER_INGOT, min: 24, max: 48 }
+      - { material: COAL, min: 24, max: 48 }
+      - { material: QUARTZ, min: 16, max: 32 }
+      - { material: GLOWSTONE_DUST, min: 8, max: 16 }
+      - { material: OAK_LOG, min: 32, max: 64 }
+      - { material: COOKED_BEEF, min: 16, max: 32 }
+    # Participant stand positions + town Bond Points. Set in-game with the Unity wand
+    # (/tricore monument wand unity) or /tricore monument unity spot|bond add.
+    spots: []
+    bond-points: []
+
+  # How-to summaries for relics whose challenges arrive in later updates (shown on right-click + /monument):
+  dragon:   { how-to: "Defeat the Ender Dragon." }
+  nether:
+    how-to: "Complete the Infernal Gauntlet: Fortress, Bastion, then use both fragments in the Nether."
+    bastion-fragment-chance: 0.06    # 6% chance a Bastion Fragment seeds into a bastion treasure chest
+  ocean:
+    how-to: "Slay 3 Elder Guardians for a Heart of the Tides, then USE IT IN WATER to raise & defeat THE DROWNED ADMIRAL."
+    elder-guardians: 3               # Elder Guardian kills that drop one Heart of the Tides (the boss-summon item)
+  depths:
+    how-to: "Conquer the Deep Dark and survive its Warden (use the Echoing Shard anywhere)."
+    shard-loot-chance: 0.08          # 8% chance an Echoing Shard seeds into an Ancient City chest (rarest structure)
+  fortune:
+    how-to: "Make the Great Offering at the Vault: 1 Netherite Block."
+    # The Great Offering: right-click the configured Vault block holding these; they are consumed toward
+    # shared server totals. When every requirement is met the relic is awarded. Add rows to require more.
+    # Set the Vault block with the offering wand (LEFT-click a block): /tricore monument wand vault
+    # A floating "The Great Offering" hologram (with live progress) appears above the Vault automatically.
+    requirements:
+      - { material: NETHERITE_BLOCK, amount: 1 }
+  combat:                       # Relic of the WANDERER (internal id "combat") — villager renown, no fighting
+    how-to: "Earn the Wanderer's trust: trade with villagers and cure zombie villagers across the server."
+    renown-target: 500          # total renown needed to award the relic
+    cure-points: 25             # renown per cured zombie villager (a trade = 1 renown)
+  ancient:
+    how-to: "Recover the Lost Artifacts from the world's structures."
+    loot-chance: 0.06                # 6% chance (per artifact) it seeds into its matching structure chest.
+                                     # NOTE: 7 different artifacts are required — each at this rate.
+  nature:
+    how-to: "Fill the Sanctuary with the required living creatures."
+    worldguard-region: sanctuary   # the Sanctuary IS this WorldGuard region (create it in-world; falls back to the
+                                   # challenges.nature.region pos1/pos2 cuboid if the region/WorldGuard is absent).
+                                   # Mark it visually with the Sanctuary wand: /tricore monument wand sanctuary
+    # Once a required animal enters the Sanctuary it becomes a resident: it never despawns, roams freely, ignores
+    # players, and is kept inside (steered back near the edge, teleported home if it fully strays).
+    pacify-residents: true
+    containment-margin: 3            # start steering an animal back toward the middle within this many blocks of the edge
+    containment-interval-ticks: 20   # how often (ticks) the keep-them-inside check runs
+  # trial requires combat + depths first; final requires all others (11/12 → the finale unlock event):
+  trial:
+    how-to: "Survive the Final Trial gauntlet (begin it with a Trial Totem found in trial chamber loot)."
+    prerequisites: [combat, depths]
+    totem-loot-chance: 0.06          # 6% chance a Trial Totem seeds into a trial chamber chest/vault
+    abandon-grace-seconds: 60        # if nobody is in the arena for this long mid-gauntlet, the run ends (frees the relic)
+    gauntlet-timeout-seconds: 1800   # hard cap on a single gauntlet run before it auto-ends (0 disables)
+  final:
+    prerequisites: [exploration, dragon, nether, ocean, depths, fortune, unity, combat, ancient, nature, trial]
+
+# ==========================================================================================
+#  BLESSINGS — permanent, server-wide perks. Active ONLY while the matching relic is inserted
+#  and the blessing is enabled here. Effects apply dynamically (no per-player data is edited)
+#  and vanish the instant a relic is reset. Percentages are fractions (0.05 = 5%).
+# ==========================================================================================
+#  Every inserted relic grants a permanent, server-wide SURVIVAL buff (no commands involved) that applies to all
+#  current + future players, works while the relic is inserted, and vanishes when it's reset. Percentage buffs on
+#  the same stat stack MULTIPLICATIVELY. Players see the active set with /tricore monument blessings.
+blessings:
+  exploration:                 # TRAVELER'S BLESSING
+    enabled: true
+    movement-speed: 0.05       # +5% movement speed in every dimension (attribute-based)
+  dragon:                      # DRAGON'S VITALITY
+    enabled: true
+    max-health: 0.05           # +5% max health (~+1 point at 20 HP)
+  nether:                      # INFERNAL PASSAGE
+    enabled: true
+    movement-speed: 0.12       # +12% movement speed, NETHER only (stacks x with Traveler's)
+  ocean:                       # BLESSING OF THE TIDES
+    enabled: true
+    swim-speed: 0.15           # faster swimming while in water (vanilla Dolphin's Grace, not Conduit)
+    swim-amplifier: 0          # Dolphin's Grace amplifier used for the swim boost (0 = base)
+    air-capacity: 0.25         # +25% underwater air capacity (setMaximumAir; restored to vanilla when inactive)
+  depths:                      # DEEPBORN
+    enabled: true
+    below-y: 0                 # only applies below this Y
+    mining-speed: 0.10         # +10% block-break speed (BLOCK_BREAK_SPEED attribute; stacks with Efficiency/Haste)
+  fortune:                     # FORTUNE'S FAVOR
+    enabled: true
+    bonus-drop-chance: 0.05    # 5% chance of one bonus drop from NATURALLY-generated ore (player-placed excluded)
+    # ores: []                 # optional: override the eligible ore material list
+  unity:                       # STRENGTH IN NUMBERS (no longer touches Homes)
+    enabled: true
+    radius: 16                 # count real survival/adventure players within this radius when you take PvE damage
+    resistance-one: 0.03       # 1 nearby player  -> 3% resistance
+    resistance-two: 0.04       # 2 nearby players -> 4% resistance
+    resistance-three-plus: 0.05 # 3+ nearby players -> 5% resistance
+    max-resistance: 0.05       # hard cap. Applies to PvE/environmental damage only — NEVER PvP.
+  combat:                      # WANDERER'S BARGAIN (internal id kept as "combat"; relic is the Wanderer)
+    enabled: true
+    trade-discount: 0.20       # 20% cheaper villager trades while inserted (adjusts the trade's special price)
+  ancient:                     # ANCIENT WISDOM
+    enabled: true
+    xp-bonus: 0.10             # +10% experience from natural gameplay (mob kills, mining, smelting, fishing, breeding...)
+    # (Ancient-Knowledge recipe gating still works via recipes.<id>.requires-blessing: ancient — secondary perk.)
+  nature:                      # NATURE'S BLESSING
+    enabled: true
+    crop-growth: 0.15          # +15% crop/plant growth (event-based; no block scanning)
+    # crops: []                # optional: whitelist of plant materials (empty = all growable plants)
+  trial:                       # HERO'S BLESSING
+    enabled: true
+    pve-damage: 0.10           # +10% damage vs hostile mobs (never PvP)
+    pve-resistance: 0.10       # +10% resistance vs hostile mobs (never PvP; no environmental resistance)
+    include-passive-mobs: false # if true, the +damage also applies to passive mobs
+  bedrock:                     # BEDROCK (GEYSER) PARITY for the attribute-based blessings
+    # Geyser forwards the movement-speed & max-health attributes and translated potion effects to Bedrock clients,
+    # but it has NO equivalent for the BLOCK_BREAK_SPEED attribute or a custom maximum-air. So on Bedrock, Deepborn's
+    # mining boost and the Tides' extra air never take effect. For Bedrock players ONLY we mirror those with ambient
+    # potion effects (which DO translate). These are re-applied silently and fade a couple seconds after the blessing
+    # deactivates; they never touch Java players and never override a stronger effect the player already has.
+    # NOTE: potions have no fractional level, so the mirrors OVER-deliver slightly vs the Java magnitudes (there is no
+    # exact potion equivalent). By design Bedrock ends up a touch stronger, not weaker, than Java on these two perks:
+    #   * Deepborn: Haste I is ~+20% mining, vs the Java blessing's +10%. (Haste I is the smallest step; +10% is inexpressible.)
+    #   * Tides:    Water Breathing = effectively unlimited underwater air, vs the Java blessing's +25% air capacity.
+    # Set depths-haste-amplifier to -1 and/or ocean-water-breathing to false if you'd rather Bedrock get nothing there.
+    enabled: true              # master switch for every Bedrock mirror below
+    depths-haste-amplifier: 0  # Deepborn -> ambient Haste below Y (0 = Haste I ~= +20% mining). -1 disables. (Java uses BLOCK_BREAK_SPEED +10%.)
+    ocean-water-breathing: true# Tides -> ambient Water Breathing underwater (unlimited air; Java gives +25% capacity)
+    # Movement & max-health ALREADY reach Bedrock via Geyser's attribute translation, so these mirrors default OFF
+    # (-1). Only enable one if YOUR Geyser build isn't forwarding that attribute — otherwise it double-buffs Bedrock.
+    exploration-speed-amplifier: -1 # Traveler's -> ambient Speed (0 = Speed I). -1 = off.
+    nether-speed-amplifier: -1      # Infernal Passage -> ambient Speed in the Nether (0 = Speed I). -1 = off.
+    dragon-health-boost-amplifier: -1 # Dragon's Vitality -> ambient Health Boost (0 = +4 HP). -1 = off.
+
+# ==========================================================================================
+#  BOSSES — custom PvE encounters summoned by the boss relics. HP scales with participants;
+#  they drop ONLY what's listed here (+ XP) — no gear. The relic is awarded on death.
+#  Admin test: /tricore monument boss <id> spawn|kill.  Mechanics tick every mechanic-interval-ticks.
+# ==========================================================================================
+bosses:
+  infernal:                 # Relic of the Nether — summoned at challenges.nether.altar with both fragments
+    name: "<gradient:#FF3300:#FFAA00><b>THE INFERNAL</b></gradient>"
+    hp-base: 900
+    hp-per-player: 150
+    hp-max: 3000
+    xp-drop: 600
+    mechanic-interval-ticks: 50
+    enrage-below: 0.33
+    fire-ring-radius: 5
+    fire-ring-damage: 6
+    summon-count: 3
+    eruption-damage: 5
+    drops:
+      - { material: NETHERITE_SCRAP, amount: 4 }
+      - { material: BLAZE_ROD, amount: 16 }
+  admiral:                  # Relic of the Ocean — rises after the 3 Elder Guardians die
+    name: "<gradient:#00CCCC:#3366FF><b>THE DROWNED ADMIRAL</b></gradient>"
+    hp-base: 600
+    hp-per-player: 100
+    hp-max: 2200
+    xp-drop: 500
+    mechanic-interval-ticks: 45
+    enrage-below: 0.33
+    tidal-radius: 6
+    summon-count: 3
+    drops:
+      - { material: HEART_OF_THE_SEA, amount: 1 }
+      - { material: PRISMARINE_CRYSTALS, amount: 16 }
+  warden:                   # Relic of the Depths — summoned by USING an Echoing Shard anywhere (no altar)
+    name: "<gradient:#0A3D3D:#33CCCC><b>THE FORGOTTEN WARDEN</b></gradient>"
+    hp-base: 900
+    hp-per-player: 150
+    hp-max: 3000
+    xp-drop: 700
+    mechanic-interval-ticks: 60
+    enrage-below: 0.4
+    sonic-radius: 10
+    sonic-damage: 8
+    adds: "SILVERFISH:3"      # sculk parasites summoned during the fight (wave spec: TYPE:count,TYPE:count)
+    max-adds: 8               # concurrent cap on adds so it never snowballs
+    drops:
+      - { material: ECHO_SHARD, amount: 8 }
+      - { material: SCULK_CATALYST, amount: 4 }
+  trialmaster:              # Relic of Trials — appears after the wave gauntlet (challenges.trial)
+    name: "<gradient:#AA00FF:#FF66FF><b>THE TRIALMASTER</b></gradient>"
+    hp-base: 1800
+    hp-per-player: 250
+    hp-max: 5000
+    xp-drop: 1000
+    mechanic-interval-ticks: 45
+    enrage-below: 0.3
+    summon-count: 2
+    drops:
+      - { material: DIAMOND, amount: 16 }
+      - { material: GOLDEN_CARROT, amount: 16 }
+      - { material: NETHERITE_INGOT, amount: 1 }
+
+# ==========================================================================================
+#  RECIPES — custom crafting recipes, optionally gated behind a Blessing (Ancient Knowledge).
+#  A recipe with requires-blessing: <relicId> can only be CRAFTED while that relic is inserted.
+#  Omit requires-blessing for an always-on recipe. type: shaped (shape + ingredients) or shapeless.
+#  Add your own powerful recipes here later.
+# ==========================================================================================
+recipes:
+  enchanted_golden_apple:      # Ancient Knowledge unlocks the God Apple recipe
+    requires-blessing: ancient
+    type: shaped
+    result: { material: ENCHANTED_GOLDEN_APPLE, amount: 1 }
+    shape:
+      - "GGG"
+      - "GAG"
+      - "GGG"
+    ingredients:
+      G: GOLD_BLOCK
+      A: APPLE

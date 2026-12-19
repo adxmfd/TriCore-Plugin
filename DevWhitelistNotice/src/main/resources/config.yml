@@ -1,0 +1,18 @@
+# DevWhitelistNotice — what non-whitelisted visitors see on the DEV server.
+#
+# Formatting uses MiniMessage: https://docs.advntr.dev/minimessage/format.html
+#   colours/styles: <red> <yellow> <gray> <bold> <italic> <gradient:red:gold>text</gradient>
+#   line break:     \n  (or a real new line in the block below)
+#
+# You can also change these live in-game with /devnotice — that rewrites this file.
+
+# Shown to a player who is kicked because they are NOT on the whitelist.
+whitelist-message: |-
+  <red><bold>⚠ PRIVATE DEV SERVER ⚠</bold></red>
+  <gray>This is a development / test server.</gray>
+  <yellow>Please do not join — you are not whitelisted.</yellow>
+
+# The multiplayer server-list message (MOTD), so people are warned before they ever click Join.
+motd:
+  enabled: true
+  message: "<red><bold>⚠ Private Dev Server</bold></red> <gray>—</gray> <yellow>please do not join</yellow>"

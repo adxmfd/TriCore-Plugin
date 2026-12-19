@@ -1,0 +1,17 @@
+name: DevWhitelistNotice
+version: '${version}'
+main: com.devnotice.DevWhitelistNoticePlugin
+api-version: '26.2'
+author: TriCore
+description: Customises the not-whitelisted kick message (and, optionally, the server-list MOTD) so people know this is a private dev server. Install on the DEV server ONLY.
+
+commands:
+  devnotice:
+    description: Manage the dev-server whitelist / MOTD messages.
+    usage: "/devnotice <show|set|motd|reload>"
+    permission: devnotice.admin
+
+permissions:
+  devnotice.admin:
+    description: Manage DevWhitelistNotice messages.
+    default: op

@@ -1,0 +1,57 @@
+{
+  "resource_pack_name": "tricore_crowns",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "tricore_crown_gold": {
+      "textures": "textures/items/crown_gold"
+    },
+    "tricore_crown_diamond": {
+      "textures": "textures/items/crown_diamond"
+    },
+    "tricore_crown_netherite": {
+      "textures": "textures/items/crown_netherite"
+    },
+    "tricore_crown_emerald": {
+      "textures": "textures/items/crown_emerald"
+    },
+    "tricore_crown_amethyst": {
+      "textures": "textures/items/crown_amethyst"
+    },
+    "tricore_crown_copper": {
+      "textures": "textures/items/crown_copper"
+    },
+    "tricore_key_blank": {
+      "textures": "textures/items/key_blank"
+    },
+    "tricore_key_crypt": {
+      "textures": "textures/items/key_crypt"
+    },
+    "tricore_key_infested": {
+      "textures": "textures/items/key_infested"
+    },
+    "tricore_key_ember": {
+      "textures": "textures/items/key_ember"
+    },
+    "tricore_key_sculk": {
+      "textures": "textures/items/key_sculk"
+    },
+    "tricore_key_void": {
+      "textures": "textures/items/key_void"
+    },
+    "tricore_reward_chest_gold": {
+      "textures": "textures/items/reward_chest_gold"
+    },
+    "tricore_reward_chest_diamond": {
+      "textures": "textures/items/reward_chest_diamond"
+    },
+    "tricore_reward_chest_netherite": {
+      "textures": "textures/items/reward_chest_netherite"
+    },
+    "tricore_reward_chest_bedrock": {
+      "textures": "textures/items/reward_chest_bedrock"
+    },
+    "tricore_reward_chest_crystal": {
+      "textures": "textures/items/reward_chest_crystal"
+    }
+  }
+}

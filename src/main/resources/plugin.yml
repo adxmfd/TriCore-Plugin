@@ -1,0 +1,467 @@
+name: TriCore
+version: '${version}'
+main: com.tricore.TriCore
+api-version: '26.2'
+author: TriCore
+description: Combined authentication (offline/Floodgate), homes, and TPA plugin.
+website: https://modrinth.com
+
+# Downloaded and added to this plugin's classpath by Paper at load time (transitive deps included).
+libraries:
+  - org.xerial:sqlite-jdbc:3.47.1.0
+  - net.dv8tion:JDA:5.6.1
+  # For the optional MySQL/MariaDB backend (storage.type: mysql). Idle on SQLite servers.
+  - com.zaxxer:HikariCP:5.1.0
+  - org.mariadb.jdbc:mariadb-java-client:3.4.1
+
+# Optional integrations: Floodgate (Bedrock detection) and LuckPerms (Discord role -> group sync).
+softdepend:
+  - floodgate
+  - LuckPerms
+  - WorldGuard
+  - Essentials
+  - ProtocolLib
+
+commands:
+  # ---- Auth (Discord-based) ----
+  register:
+    description: Link your Discord to register. Gives you a code to DM the bot.
+    usage: "/register"
+    aliases: [reg]
+  login:
+    description: Log in with the password the bot gave you.
+    usage: "/login <password>"
+    aliases: [l]
+  logout:
+    description: Log out of your account.
+    usage: "/logout"
+  loginwithip:
+    description: Toggle automatic login from your remembered IP(s).
+    usage: "/loginwithip [on|off]"
+    aliases: [iplogin]
+  unregister:
+    description: Unlink your Discord and delete your account.
+    usage: "/unregister confirm"
+  forgotpassword:
+    description: Have a new password DMed to your linked Discord.
+    usage: "/forgotpassword"
+  link:
+    description: Link a Discord account to your existing account (no password change).
+    usage: "/link"
+  unlink:
+    description: Unlink your Discord account.
+    usage: "/unlink"
+  authadmin:
+    description: Admin auth management.
+    usage: "/authadmin <forceregister|unregister|forcelogin|resetpassword|unlock|logout|audit|reload> [player] [password]"
+    aliases: [authme]
+    permission: tricore.auth.admin
+  # ---- Homes ----
+  sethome:
+    description: Set a home at your current location.
+    usage: "/sethome [name]"
+  home:
+    description: Teleport to one of your homes.
+    usage: "/home [name]"
+  delhome:
+    description: Delete one of your homes.
+    usage: "/delhome [name]"
+  homes:
+    description: List your homes.
+    usage: "/homes"
+  admindelhome:
+    description: Delete another player's home.
+    usage: "/admindelhome <player> <home>"
+    permission: tricore.home.admin
+  adminlisthomes:
+    description: List another player's homes.
+    usage: "/adminlisthomes <player>"
+    permission: tricore.home.admin
+  # ---- TPA ----
+  tpa:
+    description: Ask to teleport to another player.
+    usage: "/tpa <player>"
+  tpahere:
+    description: Ask another player to teleport to you.
+    usage: "/tpahere <player>"
+  tpaccept:
+    description: Accept a pending teleport request.
+    usage: "/tpaccept [player]"
+    aliases: [tpyes]
+  tpdeny:
+    description: Deny a pending teleport request.
+    usage: "/tpdeny [player]"
+    aliases: [tpno, tpadeny]
+  tpacancel:
+    description: Cancel your outgoing teleport request.
+    usage: "/tpacancel"
+  tpareload:
+    description: Reload TriCore configuration.
+    usage: "/tpareload"
+    permission: tricore.admin.reload
+  # ---- Plugin ----
+  tricore:
+    description: TriCore admin command.
+    usage: "/tricore <gui|reload|info|rolesync|web|migrate|monument>"
+    aliases: [tc]
+    permission: tricore.admin
+  # ---- Chat ----
+  chattag:
+    description: Choose your chat tag, or (ops) assign one to another player.
+    usage: "/chattag <tag|none>  OR  /chattag <player> <tag|none>"
+  chatcolor:
+    description: Choose your chat name colour.
+    usage: "/chatcolor <color|none>"
+    aliases: [chatcolour]
+  # ---- Spawn ----
+  spawn:
+    description: Teleport to spawn.
+    usage: "/spawn"
+  rtp:
+    description: Teleport to a random safe surface location.
+    usage: "/rtp"
+    aliases: [wild, randomtp]
+  vanish:
+    description: Toggle vanish (hide from other players).
+    usage: "/vanish [player]"
+    aliases: [v]
+    permission: tricore.vanish.use
+  setspawn:
+    description: Set the server spawn (ops).
+    usage: "/setspawn"
+    permission: tricore.spawn.set
+  # ---- Warps ----
+  warp:
+    description: Teleport to a server warp (no name opens the warp menu).
+    usage: "/warp [name]"
+  warps:
+    description: "Open the warp menu / list warps (ops: /warps import to import EssentialsX warps)."
+    usage: "/warps"
+  setwarp:
+    description: Create or update a warp at your location (ops).
+    usage: "/setwarp <name> [restricted]"
+    permission: tricore.warp.set
+  delwarp:
+    description: Delete a warp (ops).
+    usage: "/delwarp <name>"
+    permission: tricore.warp.set
+  # ---- AFK / info ----
+  afk:
+    description: Toggle your AFK status, with an optional message.
+    usage: "/afk [message]"
+  playtime:
+    description: Show a player's total playtime.
+    usage: "/playtime [player]"
+  seen:
+    description: Show when a player was last online.
+    usage: "/seen <player>"
+  ping:
+    description: Show your ping, or another online player's ping.
+    usage: "/ping [player]"
+  # ---- Factions ----
+  faction:
+    description: Open the faction menu, or manage a faction by subcommand.
+    usage: "/faction [gui|create|tag|color|bold|italic|invite|join|leave|kick|transfer|ally|enemy|neutral|echest|chat|role|setrole|roles|info|list|disband|admin]"
+    aliases: [f]
+  fechest:
+    description: Open your faction's shared ender chest.
+    usage: "/fechest"
+    aliases: [factionechest]
+  fc:
+    description: Toggle faction chat, or send one faction message.
+    usage: "/fc [message]"
+    aliases: [factionchat]
+  # ---- Trade ----
+  trade:
+    description: Send a trade request to another player, or manage a trade.
+    usage: "/trade <player|accept|deny|cancel> [player]"
+    permission: tricore.trade.use
+  tradeaccept:
+    description: Accept a pending trade request.
+    usage: "/tradeaccept [player]"
+    aliases: [tradeyes]
+    permission: tricore.trade.use
+  # ---- Cosmetic ----
+  hat:
+    description: Wear the item in your hand as a hat.
+    usage: "/hat"
+  # ---- Anti-cheat ----
+  watchdog:
+    description: Inspect and control the Watchdog anti-cheat.
+    usage: "/watchdog <status|check|reload>"
+    aliases: [wd, anticheat]
+    permission: tricore.watchdog.admin
+  # ---- VeinMiner ----
+  veinminer:
+    description: Toggle your VeinMiner on or off (Bedrock-friendly alternative to shift + right-click).
+    usage: "/veinminer [on|off|status]"
+    aliases: [vm]
+    permission: tricore.veinminer.toggle
+  # ---- Graves ----
+  graves:
+    description: List your graves (where you died), or (admin) reload the grave config.
+    usage: "/graves [reload]"
+    aliases: [grave]
+    permission: tricore.graves.use
+  # ---- PickMeUp ----
+  pickmeup:
+    description: Toggle being picked up, or (admin) reload the pickup config.
+    usage: "/pickmeup [toggle|reload|about]"
+    aliases: [pmu]
+    permission: tricore.pickmeup.use
+  # ---- Crowns ----
+  crown:
+    description: List crown variants and recipes, give one (admin), or reload the crown config.
+    usage: "/crown [list|recipe <material>|give <material> [player]|reload]"
+    aliases: [crowns]
+    permission: tricore.crown.use
+  # ---- Monument ----
+  relic:
+    description: Give and list Monument relics (admin).
+    usage: "/relic <give|giveall|list> [player] [relic] [amount]"
+    permission: tricore.monument.admin
+  # ---- Dungeons (Phase-0 prototype; admin/test only) ----
+  dungeonspike:
+    description: Phase-0 dungeon prototype — room-paste perf + anti-cheat seam (admin/test).
+    usage: "/dungeonspike <paste [size]|clear|aoe [n]|tp>"
+    permission: tricore.dungeon.admin
+  tome:
+    description: RPG Tome dev admin (R2) — give/apply/remove/list/inspect ability Tomes.
+    usage: "/tome <give|apply|remove|list|inspect>"
+    permission: tricore.tome.admin
+  wstyle:
+    description: Weapon Style dev admin (R2.6) — apply/remove/list/inspect Weapon Styles on your held weapon.
+    usage: "/wstyle <apply|remove|list|inspect>"
+    permission: tricore.style.admin
+  # ---- Dungeons R6 (player-facing; gated by modules.dungeon at construct time) ----
+  dparty:
+    description: Dungeon party — invite/accept/deny/kick/leave/disband/ready/list (R6).
+    usage: "/dparty <invite|accept|deny|kick|leave|disband|ready|list>"
+    aliases: [dp]
+    permission: tricore.dungeon.use
+  dungeon:
+    description: Dungeon player command — Gate/RNG/info/leave (R6).
+    usage: "/dungeon <list|info|rng|leave|hud>"
+    aliases: [dg]
+    permission: tricore.dungeon.use
+  weapontest:
+    description: Admin — browse/obtain every weapon archetype with every style, tome, and tier.
+    usage: "/weapontest [gui|give <archetype> [style=..] [tome=..] [tier=..]|all [archetype]|uniques]"
+    aliases: [wtest]
+    permission: tricore.weapontest
+  rune:
+    description: View your Armor Runes/Stones, toggle the rune HUD, remove a socket, or (admin) give runes/stones.
+    usage: "/rune [info|hud [on|off]|list|remove <rune|stone1|stone2|stones>|give <id> [player]]"
+    aliases: [socket]
+    permission: tricore.rune.use
+
+permissions:
+  tricore.ping:
+    description: Use /ping to see your own or another player's ping.
+    default: true
+  tricore.veinminer.toggle:
+    description: Allows toggling your own VeinMiner on/off.
+    default: true
+  tricore.graves.use:
+    description: Use /graves to list your own graves.
+    default: true
+  tricore.graves.admin:
+    description: Reload the grave config with /graves reload.
+    default: op
+  tricore.graves.bypass:
+    description: Loot/break any grave, ignoring grave protection.
+    default: op
+  tricore.combat.bypass:
+    description: Exempt from combat tagging (staff never get combat-tagged).
+    default: op
+  tricore.pickmeup.use:
+    description: Use /pickmeup (and pick up entities).
+    default: true
+  tricore.pickmeup.admin:
+    description: Reload the PickMeUp config with /pickmeup reload.
+    default: op
+  tricore.pickmeup.bypass.nostack:
+    description: Pick up an entity that is already carrying something.
+    default: op
+  tricore.crown.use:
+    description: Use /crown and view the crown variants.
+    default: true
+  tricore.crown.admin:
+    description: Give crowns to players and reload the crown config.
+    default: op
+  tricore.monument.admin:
+    description: Set up and manage the Monument (/tricore monument, /relic) and bypass Monument protection.
+    default: op
+  tricore.auth.register:
+    description: Allows registering an account.
+    default: true
+  tricore.auth.login:
+    description: Allows logging in.
+    default: true
+  tricore.auth.logout:
+    description: Allows logging out.
+    default: true
+  tricore.auth.unregister:
+    description: Allows deleting your own account.
+    default: true
+  tricore.auth.admin:
+    description: Admin auth management.
+    default: op
+  tricore.auth.bypass.lockout:
+    description: Exempt from the brute-force login lockout.
+    default: op
+  tricore.auth.alerts:
+    description: Receive in-game alt-account (shared-IP) alerts.
+    default: op
+  tricore.mod:
+    description: Marks a player as a moderator (e.g. their commands are logged to Discord).
+    default: op
+  tricore.faction.use:
+    description: Create, join, and manage factions (deny this to block a player from factions).
+    default: true
+  tricore.faction.admin:
+    description: Open the faction admin editor (/faction admin) to edit any faction.
+    default: op
+  tricore.hat.use:
+    description: Wear a held item as a hat with /hat.
+    default: true
+  tricore.trade.use:
+    description: Send and accept player trade requests.
+    default: true
+  tricore.home.set:
+    description: Allows setting homes.
+    default: true
+  tricore.home.use:
+    description: Allows teleporting to homes.
+    default: true
+  tricore.home.delete:
+    description: Allows deleting homes.
+    default: true
+  tricore.home.list:
+    description: Allows listing homes.
+    default: true
+  tricore.home.admin:
+    description: Manage other players' homes.
+    default: op
+  tricore.home.unlimited:
+    description: Bypass the maximum-homes limit.
+    default: op
+  tricore.tpa.request:
+    description: Allows sending /tpa requests.
+    default: true
+  tricore.tpa.here:
+    description: Allows sending /tpahere requests.
+    default: true
+  tricore.tpa.accept:
+    description: Allows accepting teleport requests.
+    default: true
+  tricore.tpa.deny:
+    description: Allows denying teleport requests.
+    default: true
+  tricore.tpa.cancel:
+    description: Allows cancelling teleport requests.
+    default: true
+  tricore.teleport.bypass.warmup:
+    description: Skip the teleport warm-up delay.
+    default: op
+  tricore.teleport.bypass.cooldown:
+    description: Skip the teleport cooldown.
+    default: op
+  tricore.chat.use:
+    description: Allows using /chattag and /chatcolor.
+    default: true
+  tricore.chat.tag.*:
+    description: Grants access to every chat tag (per-tag node is tricore.chat.tag.<id>).
+    default: op
+  tricore.chat.color.*:
+    description: Grants access to every chat colour (per-colour node is tricore.chat.color.<name>).
+    default: op
+  tricore.chat.admin:
+    description: Assign chat tags to other players via /chattag <player> <tag>.
+    default: op
+  tricore.spawn.set:
+    description: Set the server spawn with /setspawn.
+    default: op
+  tricore.warp.use:
+    description: Use /warp and /warps.
+    default: true
+  tricore.warp.set:
+    description: Create, delete, and import warps.
+    default: op
+  tricore.warp.access.*:
+    description: Access every restricted warp (per-warp node is tricore.warp.access.<name>).
+    default: op
+  tricore.afk.use:
+    description: Toggle your own AFK status with /afk.
+    default: true
+  tricore.afk.exempt:
+    description: Never be auto-marked AFK or idle-kicked.
+    default: op
+  tricore.playtime:
+    description: Use /playtime.
+    default: true
+  tricore.seen:
+    description: Use /seen.
+    default: true
+  tricore.xray.alert:
+    description: Receive X-ray mining alerts.
+    default: op
+  tricore.xray.bypass:
+    description: Mining watched blocks never triggers an X-ray alert.
+    default: op
+  tricore.watchdog.admin:
+    description: Use /watchdog and manage the Watchdog anti-cheat.
+    default: op
+  tricore.watchdog.alert:
+    description: Receive Watchdog anti-cheat flag alerts in-game.
+    default: op
+  tricore.watchdog.bypass:
+    description: Exempt from all Watchdog anti-cheat checks (grant to staff).
+    default: op
+  tricore.vanish.use:
+    description: Toggle your own vanish.
+    default: op
+  tricore.vanish.others:
+    description: Vanish or unvanish other players.
+    default: op
+  tricore.vanish.see:
+    description: See players who are currently vanished.
+    default: op
+  tricore.dungeon.admin:
+    description: Dungeon admin/prototype commands (Phase-0 spike).
+    default: op
+  tricore.dungeon.use:
+    description: Use player-facing dungeon commands (/dparty, /dungeon).
+    default: true
+  tricore.dungeon.bypass:
+    description: Exempt from dungeon lockdown + no-smuggle (staff).
+    default: op
+  tricore.weapontest:
+    description: Use the weapon-test catalog + /weapontest to obtain any weapon combo (admin).
+    default: op
+  tricore.item.admin:
+    description: Spawn and inspect custom Dungeons/RPG items via /tricore item.
+    default: op
+  tricore.tome.admin:
+    description: Give/apply/remove ability Tomes via /tome (R2 dev surface).
+    default: op
+  tricore.style.admin:
+    description: Apply/remove Weapon Styles via /wstyle (R2.6 dev surface).
+    default: op
+  tricore.rune.use:
+    description: View your Armor Runes/Stones, toggle the rune HUD, and remove your own sockets (/rune).
+    default: true
+  tricore.rune.admin:
+    description: Give Armor Runes/Stones via /rune give (R8 admin/test surface).
+    default: op
+  tricore.admin:
+    description: TriCore admin command access.
+    default: op
+    children:
+      tricore.admin.reload: true
+  tricore.admin.reload:
+    description: Reload TriCore configuration.
+    default: op
+  tricore.reload:
+    description: Use /reload all and /reload <plugin> to reload plugin configs.
+    default: op

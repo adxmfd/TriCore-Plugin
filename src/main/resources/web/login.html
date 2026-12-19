@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriCore — Sign in</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3;
+         display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 32px 28px; width: 320px;
+          box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: #8b949e; font-size: 13px; margin-bottom: 20px; }
+  label { display: block; font-size: 12px; color: #8b949e; margin: 12px 0 4px; }
+  input { width: 100%; padding: 10px 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+          color: #e6edf3; font-size: 14px; }
+  input:focus { outline: none; border-color: #1f6feb; }
+  button { margin-top: 20px; width: 100%; padding: 10px; background: #238636; border: none; border-radius: 8px;
+           color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2ea043; }
+  .err { color: #ff7b72; font-size: 13px; margin: 12px 0 0; }
+  .brand { color: #58a6ff; }
+</style>
+</head>
+<body>
+  <form class="card" method="post" action="/login">
+    <h1><span class="brand">Tri</span>Core</h1>
+    <div class="sub">Server management dashboard</div>
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password">
+    <button type="submit">Sign in</button>
+    {{ERROR}}
+  </form>
+</body>
+</html>

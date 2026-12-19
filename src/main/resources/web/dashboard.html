@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriCore Dashboard</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #161b22;
+           border-bottom: 1px solid #30363d; position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 18px; margin: 0; }
+  .brand { color: #58a6ff; }
+  header .spacer { flex: 1; }
+  header .who { color: #8b949e; font-size: 13px; }
+  header a.logout { color: #ff7b72; text-decoration: none; font-size: 13px; border: 1px solid #30363d;
+                    padding: 6px 12px; border-radius: 8px; }
+  nav { display: flex; gap: 4px; padding: 10px 20px 0; background: #161b22; border-bottom: 1px solid #30363d; }
+  nav button { background: none; border: none; color: #8b949e; padding: 10px 16px; cursor: pointer; font-size: 14px;
+               border-bottom: 2px solid transparent; }
+  nav button.active { color: #e6edf3; border-bottom-color: #1f6feb; }
+  main { padding: 20px; max-width: 1100px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px; }
+  .stat .label { color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+  .stat .sub { color: #8b949e; font-size: 12px; margin-top: 4px; }
+  .bar { height: 6px; background: #30363d; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+  .bar > div { height: 100%; background: #1f6feb; }
+  table { width: 100%; border-collapse: collapse; background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+          overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #21262d; font-size: 14px; }
+  th { color: #8b949e; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  tr:last-child td { border-bottom: none; }
+  .fac { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .fac h3 { margin: 0 0 6px; }
+  .fac .meta { color: #8b949e; font-size: 13px; margin-bottom: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .tagchip { display: inline-block; padding: 1px 6px; border-radius: 6px; background: #21262d; font-weight: 700; }
+  button.act { background: #21262d; border: 1px solid #30363d; color: #e6edf3; padding: 6px 10px; border-radius: 8px;
+               cursor: pointer; font-size: 13px; }
+  button.act:hover { border-color: #1f6feb; }
+  button.danger { color: #ff7b72; }
+  button.good { color: #3fb950; }
+  select, input.inp { background: #0d1117; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px;
+                      padding: 6px 8px; font-size: 13px; }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #21262d; margin-right: 4px; }
+  .pill.ally { color: #3fb950; }
+  .pill.enemy { color: #ff7b72; }
+  .muted { color: #8b949e; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  h2 { font-size: 16px; margin: 0 0 14px; }
+  .notice { color: #8b949e; padding: 20px; text-align: center; }
+  /* ---- Database tab ---- */
+  .tablewrap { overflow-x: auto; border: 1px solid #30363d; border-radius: 12px; margin-bottom: 6px; }
+  .tablewrap table { border: none; border-radius: 0; }
+  .dbgrid td, .dbgrid th { white-space: nowrap; font-size: 13px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+  .dbgrid td.mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .dbgrid th .pk { color: #d29922; margin-left: 4px; }
+  .dbgrid td.actions { white-space: nowrap; text-align: right; }
+  .warnbar { background: #21261a; border: 1px solid #4d3f1a; color: #d3b657; border-radius: 10px;
+             padding: 8px 12px; font-size: 12.5px; margin-bottom: 14px; }
+  .modal-back { position: fixed; inset: 0; background: rgba(1,4,9,.66); display: flex; align-items: flex-start;
+                justify-content: center; padding: 40px 16px; z-index: 50; overflow-y: auto; }
+  /* The class sets display:flex, which would otherwise override the `hidden` attribute and leave this
+     full-screen overlay permanently on top of the page swallowing all clicks — so honour `hidden`. */
+  .modal-back[hidden] { display: none; }
+  .modal-box { background: #161b22; border: 1px solid #30363d; border-radius: 14px; padding: 20px;
+               width: min(640px, 100%); box-shadow: 0 16px 48px rgba(0,0,0,.5); }
+  .modal-box h3 { margin: 0 0 14px; }
+  .fld { display: block; margin-bottom: 10px; }
+  .fld > span { display: block; color: #8b949e; font-size: 12px; margin-bottom: 4px; }
+  .fld textarea { width: 100%; background: #0d1117; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px;
+                  padding: 6px 8px; font: 13px ui-monospace, Consolas, monospace; resize: vertical; }
+  .fld textarea[readonly] { color: #8b949e; background: #0b0e13; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="brand">Tri</span>Core Dashboard</h1>
+  <div class="spacer"></div>
+  <span class="who">Signed in as {{USER}}</span>
+  <a class="logout" href="/logout">Log out</a>
+</header>
+<nav>
+  <button data-tab="stats" class="active">Overview</button>
+  <button data-tab="factions">Factions</button>
+  <button data-tab="players">Players</button>
+  <button data-tab="roles">Roles</button>
+  <button data-tab="database">Database</button>
+  <button data-tab="transfer">Transfer</button>
+</nav>
+<main>
+  <section id="stats"></section>
+  <section id="factions" hidden></section>
+  <section id="players" hidden></section>
+  <section id="roles" hidden></section>
+  <section id="database" hidden></section>
+  <section id="transfer" hidden></section>
+</main>
+<div id="modal" class="modal-back" hidden><div class="modal-box" id="modal-box"></div></div>
+
+<script>
+const CSRF = "{{CSRF}}";
+let active = "stats";
+let refreshTimer = null;
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: { "Accept": "application/json" } });
+  if (r.status === 401) { location.href = "/login"; return null; }
+  return r.json();
+}
+
+async function post(url, params) {
+  const body = new URLSearchParams(params);
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": CSRF },
+    body
+  });
+  if (r.status === 401) { location.href = "/login"; return null; }
+  return r.json();
+}
+
+function fmtUptime(ms) {
+  let s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400); s -= d * 86400;
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60);
+  return (d ? d + "d " : "") + (h ? h + "h " : "") + m + "m";
+}
+
+// ---------------------------------------------------------------- Overview
+async function renderStats() {
+  const s = await getJson("/api/stats");
+  if (!s) return;
+  const tps = (s.tps && s.tps[0] != null) ? s.tps[0].toFixed(1) : "?";
+  const mem = s.memory || {};
+  const jvmPct = mem.jvmMaxMb ? Math.min(100, Math.round(100 * mem.jvmUsedMb / mem.jvmMaxMb)) : 0;
+  const sysPct = mem.systemTotalMb ? Math.min(100, Math.round(100 * mem.systemUsedMb / mem.systemTotalMb)) : 0;
+  let html = `<div class="cards">
+    <div class="stat"><div class="label">Players online</div><div class="value">${s.online} / ${s.max}</div></div>
+    <div class="stat"><div class="label">TPS (1m)</div><div class="value">${tps}</div>
+      <div class="sub">5m ${s.tps[1]?.toFixed(1) ?? "?"} · 15m ${s.tps[2]?.toFixed(1) ?? "?"}</div></div>
+    <div class="stat"><div class="label">Uptime</div><div class="value">${fmtUptime(s.uptimeMs)}</div></div>
+    <div class="stat"><div class="label">Server (JVM) heap</div><div class="value">${mem.jvmUsedMb ?? "?"} MB</div>
+      <div class="sub">of ${mem.jvmMaxMb ?? "?"} MB max</div><div class="bar"><div style="width:${jvmPct}%"></div></div></div>
+    <div class="stat"><div class="label">System RAM</div>
+      <div class="value">${mem.systemUsedMb ?? "?"} MB</div>
+      <div class="sub">of ${mem.systemTotalMb ?? "?"} MB total</div><div class="bar"><div style="width:${sysPct}%"></div></div></div>
+  </div>`;
+  html += `<h2>Online players</h2><table><tr><th>Name</th><th>Faction</th><th>World</th><th>Ping</th></tr>`;
+  if (!s.players.length) html += `<tr><td colspan="4" class="muted">No one is online.</td></tr>`;
+  for (const p of s.players) {
+    html += `<tr><td>${esc(p.name)}</td><td>${p.tag ? '<span class="tagchip">['+esc(p.tag)+']</span> ' : ''}${esc(p.faction ?? "—")}</td>
+      <td class="muted">${esc(p.world)}</td><td>${p.ping} ms</td></tr>`;
+  }
+  html += `</table>`;
+  document.getElementById("stats").innerHTML = html;
+}
+
+// ---------------------------------------------------------------- Factions
+let palette = [];
+async function renderFactions() {
+  const data = await getJson("/api/factions");
+  if (!data) return;
+  palette = data.palette || [];
+  let html = `<div class="toolbar">
+    <button class="act good" onclick="createFaction()">+ Create faction</button>
+    <button class="act" onclick="renderFactions()">Refresh</button></div>`;
+  if (!data.factions.length) html += `<div class="notice">No factions yet.</div>`;
+  for (const f of data.factions) {
+    const colorOpts = palette.map(c => `<option ${c===f.color?"selected":""}>${esc(c)}</option>`).join("");
+    const others = data.factions.filter(o => o.name !== f.name).map(o => `<option>${esc(o.name)}</option>`).join("");
+    let members = f.members.map(m =>
+      `<div class="row"><span>${m.leader ? "👑 " : ""}${esc(m.name)}</span>
+        ${m.leader ? "" : `<button class="act" onclick="facMember('${esc(f.name)}','${m.uuid}','transfer')">Make leader</button>
+        <button class="act danger" onclick="facMember('${esc(f.name)}','${m.uuid}','kick')">Kick</button>`}</div>`).join("");
+    const allies = (f.allies||[]).map(a=>`<span class="pill ally">${esc(a)}</span>`).join("") || '<span class="muted">none</span>';
+    const enemies = (f.enemies||[]).map(a=>`<span class="pill enemy">${esc(a)}</span>`).join("") || '<span class="muted">none</span>';
+    html += `<div class="fac">
+      <h3><span class="tagchip">[${esc(f.tag)}]</span> ${esc(f.name)}</h3>
+      <div class="meta">Leader: ${esc(f.leader ?? "—")} · ${f.members.length} member(s) · colour ${esc(f.color)}</div>
+      <div class="row"><button class="act" onclick="facTag('${esc(f.name)}')">Set tag</button>
+        <label>Colour: <select onchange="facColor('${esc(f.name)}', this.value)">${colorOpts}</select></label>
+        <button class="act danger" onclick="facDisband('${esc(f.name)}')">Disband</button></div>
+      <div class="row">Allies: ${allies} &nbsp; Enemies: ${enemies}</div>
+      ${others ? `<div class="row">Set relation:
+        <select id="rel-other-${esc(f.name)}">${others}</select>
+        <select id="rel-type-${esc(f.name)}"><option value="ally">Ally</option><option value="enemy">Enemy</option><option value="neutral">Neutral</option></select>
+        <button class="act" onclick="facRelation('${esc(f.name)}')">Apply</button></div>` : ""}
+      <div style="margin-top:10px"><strong>Members</strong>${members || '<div class="muted">none</div>'}</div>
+    </div>`;
+  }
+  document.getElementById("factions").innerHTML = html;
+}
+async function facTag(name) {
+  const tag = prompt("New tag (1-6 letters/numbers) for " + name + ":");
+  if (!tag) return;
+  const r = await post("/api/factions", { action: "setTag", faction: name, tag });
+  if (r && !r.ok) alert("Failed: " + r.error);
+  renderFactions();
+}
+async function facColor(name, color) {
+  const r = await post("/api/factions", { action: "setColor", faction: name, color });
+  if (r && !r.ok) alert("Failed: " + r.error);
+  renderFactions();
+}
+async function facRelation(name) {
+  const other = document.getElementById("rel-other-" + name).value;
+  const relation = document.getElementById("rel-type-" + name).value;
+  const r = await post("/api/factions", { action: "setRelation", faction: name, other, relation });
+  if (r && !r.ok) alert("Failed: " + r.error);
+  renderFactions();
+}
+async function facMember(name, uuid, action) {
+  if (action === "kick" && !confirm("Kick this member?")) return;
+  if (action === "transfer" && !confirm("Hand leadership to this member?")) return;
+  const r = await post("/api/factions", { action, faction: name, uuid });
+  if (r && !r.ok) alert("Failed: " + r.error);
+  renderFactions();
+}
+async function facDisband(name) {
+  if (!confirm("Disband " + name + "? This cannot be undone.")) return;
+  const r = await post("/api/factions", { action: "disband", faction: name });
+  if (r && !r.ok) alert("Failed: " + r.error);
+  renderFactions();
+}
+async function createFaction() {
+  const leader = prompt("Leader (player name):"); if (!leader) return;
+  const name = prompt("Faction name (2-16 letters/numbers):"); if (!name) return;
+  const tag = prompt("Tag (1-6 letters/numbers):"); if (!tag) return;
+  const r = await post("/api/factions", { action: "create", leader, name, tag });
+  if (r && !r.ok) alert("Failed: " + r.error);
+  renderFactions();
+}
+
+// ---------------------------------------------------------------- Players
+async function renderPlayers() {
+  const data = await getJson("/api/players");
+  if (!data) return;
+  let html = `<div class="toolbar">
+    <input class="inp" id="ban-name" placeholder="player name">
+    <input class="inp" id="ban-reason" placeholder="reason">
+    <button class="act danger" onclick="banByName()">Ban</button>
+    <button class="act good" onclick="unbanByName()">Unban</button>
+    <button class="act" onclick="renderPlayers()">Refresh</button></div>`;
+  html += `<table><tr><th>Name</th><th>Faction</th><th>Ping</th><th>Op</th><th>Actions</th></tr>`;
+  if (!data.players.length) html += `<tr><td colspan="5" class="muted">No one is online.</td></tr>`;
+  for (const p of data.players) {
+    html += `<tr><td>${esc(p.name)}</td><td>${esc(p.faction ?? "—")}</td><td>${p.ping} ms</td>
+      <td>${p.op ? "yes" : "no"}</td>
+      <td><button class="act" onclick="kickPlayer('${esc(p.name)}')">Kick</button>
+          <button class="act danger" onclick="banPlayer('${esc(p.name)}')">Ban</button></td></tr>`;
+  }
+  html += `</table>`;
+  document.getElementById("players").innerHTML = html;
+}
+async function kickPlayer(name) {
+  const reason = prompt("Kick reason:", "Kicked by an admin"); if (reason === null) return;
+  const r = await post("/api/players", { action: "kick", name, reason });
+  if (r && !r.ok) alert("Player not found or offline.");
+  renderPlayers();
+}
+async function banPlayer(name) {
+  const reason = prompt("Ban reason:", "Banned by an admin"); if (reason === null) return;
+  await post("/api/players", { action: "ban", name, reason });
+  renderPlayers();
+}
+async function banByName() {
+  const name = document.getElementById("ban-name").value.trim(); if (!name) return;
+  const reason = document.getElementById("ban-reason").value.trim() || "Banned by an admin";
+  await post("/api/players", { action: "ban", name, reason });
+  renderPlayers();
+}
+async function unbanByName() {
+  const name = document.getElementById("ban-name").value.trim(); if (!name) return;
+  await post("/api/players", { action: "unban", name });
+  alert("Unbanned " + name + " (if they were banned).");
+}
+
+// ---------------------------------------------------------------- Roles
+async function renderRoles() {
+  const data = await getJson("/api/roles");
+  if (!data) return;
+  const el = document.getElementById("roles");
+  if (!data.luckperms) { el.innerHTML = `<div class="notice">LuckPerms is not installed — role management is unavailable.</div>`; return; }
+  const groupOpts = (data.groups||[]).map(g => `<option>${esc(g)}</option>`).join("");
+  let html = `<div class="toolbar"><button class="act" onclick="renderRoles()">Refresh</button>
+    <span class="muted">Groups: ${(data.groups||[]).map(esc).join(", ") || "none"}</span></div>`;
+  html += `<table><tr><th>Player</th><th>Groups</th><th>Manage</th></tr>`;
+  if (!data.players.length) html += `<tr><td colspan="3" class="muted">No one is online.</td></tr>`;
+  for (const p of data.players) {
+    const pills = (p.groups||[]).map(g=>`<span class="pill">${esc(g)}</span>`).join("") || '<span class="muted">none</span>';
+    html += `<tr><td>${esc(p.name)}</td><td>${pills}</td>
+      <td><select id="grp-${p.uuid}">${groupOpts}</select>
+        <button class="act good" onclick="roleAction('${p.uuid}','addGroup')">Add</button>
+        <button class="act danger" onclick="roleAction('${p.uuid}','removeGroup')">Remove</button></td></tr>`;
+  }
+  html += `</table>`;
+  el.innerHTML = html;
+}
+async function roleAction(uuid, action) {
+  const group = document.getElementById("grp-" + uuid).value;
+  const r = await post("/api/roles", { action, uuid, group });
+  if (r && !r.ok) alert("Failed: " + (r.error || "error"));
+  renderRoles();
+}
+
+// ---------------------------------------------------------------- Database
+let dbTables = [];
+let dbCtx = {}, dbCtxN = 0;      // grid contexts: id -> {table, columns, rows}
+let dbCur = { table: "", page: 0, search: "" };
+let dbRefresh = () => {};
+
+async function renderDatabase() {
+  const data = await getJson("/api/db?op=tables");
+  if (!data) return;
+  dbTables = (data.tables || []);
+  const opts = ['<option value="">— choose a table —</option>']
+    .concat(dbTables.map(t => `<option value="${esc(t.name)}" ${t.name===dbCur.table?"selected":""}>${esc(t.name)}${t.rows!=null?` (${t.rows})`:""}</option>`))
+    .join("");
+  document.getElementById("database").innerHTML = `
+    <div class="warnbar">⚠ Direct database access. Edits/deletes write to the live database immediately and are logged to the audit log.
+      For <b>online</b> players, cached values (homes, chat prefs, account) refresh on their next relog — prefer editing while they're offline.</div>
+    <div class="toolbar">
+      <select id="db-table" onchange="dbLoad(0)">${opts}</select>
+      <input class="inp" id="db-search" placeholder="search this table…" value="${esc(dbCur.search)}"
+             onkeydown="if(event.key==='Enter')dbLoad(0)">
+      <button class="act" onclick="dbLoad(0)">Load</button>
+      <span style="flex:1"></span>
+      <input class="inp" id="db-player" placeholder="player name" onkeydown="if(event.key==='Enter')dbPlayer()">
+      <button class="act" onclick="dbPlayer()">Player lookup</button>
+    </div>
+    <div id="db-result"><div class="notice">Pick a table, or look up a player to see all their data.</div></div>`;
+  if (dbCur.table) dbLoad(dbCur.page);
+}
+
+function dbCell(v) {
+  if (v == null) return '<span class="muted">∅</span>';
+  const s = String(v);
+  const t = s.length > 60 ? s.slice(0, 60) + "…" : s;
+  return `<span title="${esc(s)}">${esc(t)}</span>`;
+}
+
+// Build a grid for {table, columns, rows[, total, page, pageSize]}; registers a context for edit/delete.
+function dbGrid(payload) {
+  const id = "g" + (dbCtxN++);
+  dbCtx[id] = { table: payload.table, columns: payload.columns, rows: payload.rows };
+  const cols = payload.columns || [];
+  let h = `<div class="tablewrap"><table class="dbgrid"><tr>`;
+  for (const c of cols) h += `<th>${esc(c.name)}${c.pk ? '<span class="pk" title="primary key">🔑</span>' : ""}</th>`;
+  h += `<th></th></tr>`;
+  if (!payload.rows.length) h += `<tr><td class="muted" colspan="${cols.length+1}">No rows.</td></tr>`;
+  payload.rows.forEach((row, i) => {
+    h += "<tr>";
+    for (const c of cols) h += `<td class="mono">${dbCell(row[c.name])}</td>`;
+    h += `<td class="actions">
+      <button class="act" onclick="dbEdit('${id}',${i})">Edit</button>
+      <button class="act danger" onclick="dbDelete('${id}',${i})">Delete</button></td></tr>`;
+  });
+  h += `</table></div>`;
+  if (payload.page !== undefined) {
+    const pages = Math.max(1, Math.ceil(payload.total / payload.pageSize));
+    h += `<div class="row">
+      <button class="act" ${payload.page<=0?"disabled":""} onclick="dbLoad(${payload.page-1})">‹ Prev</button>
+      <span class="muted">Page ${payload.page+1} / ${pages} · ${payload.total} row(s)</span>
+      <button class="act" ${payload.page+1>=pages?"disabled":""} onclick="dbLoad(${payload.page+1})">Next ›</button></div>`;
+  }
+  return h;
+}
+
+async function dbLoad(page) {
+  const table = document.getElementById("db-table").value;
+  const search = (document.getElementById("db-search").value || "").trim();
+  dbCur = { table, page, search };
+  dbRefresh = () => dbLoad(dbCur.page);
+  const res = document.getElementById("db-result");
+  if (!table) { res.innerHTML = `<div class="notice">Pick a table, or look up a player.</div>`; return; }
+  const data = await getJson(`/api/db?op=rows&table=${encodeURIComponent(table)}&search=${encodeURIComponent(search)}&page=${page}`);
+  if (!data) return;
+  if (!data.ok) { res.innerHTML = `<div class="notice">${esc(data.error || "error")}</div>`; return; }
+  dbCtx = {}; dbCtxN = 0;
+  res.innerHTML = dbGrid(data);
+}
+
+async function dbPlayer() {
+  const name = (document.getElementById("db-player").value || "").trim();
+  if (!name) return;
+  dbRefresh = () => dbPlayer();
+  const res = document.getElementById("db-result");
+  const data = await getJson(`/api/db?op=player&name=${encodeURIComponent(name)}`);
+  if (!data) return;
+  if (!data.ok) { res.innerHTML = `<div class="notice">${esc(data.error || "error")}</div>`; return; }
+  dbCtx = {}; dbCtxN = 0;
+  let h = `<h2>${esc(data.name)} <span class="muted" style="font-weight:400">${esc(data.uuid)}</span></h2>`;
+  if (!data.groups.length) h += `<div class="notice">No per-player rows found.</div>`;
+  for (const g of data.groups) {
+    h += `<h3 style="margin:18px 0 8px">${esc(g.table)} <span class="muted">(${g.total})</span></h3>` + dbGrid(g);
+  }
+  res.innerHTML = h;
+}
+
+function dbKeyCols(cols) {           // PK columns, or all columns as a fallback for PK-less tables
+  const pk = cols.filter(c => c.pk);
+  return pk.length ? pk : cols;
+}
+
+function dbEdit(ctxId, i) {
+  const ctx = dbCtx[ctxId]; if (!ctx) return;
+  const row = ctx.rows[i], cols = ctx.columns;
+  let f = `<h3>Edit row · <span class="muted">${esc(ctx.table)}</span></h3>`;
+  for (const c of cols) {
+    const v = row[c.name] == null ? "" : row[c.name];
+    f += `<label class="fld"><span>${esc(c.name)}${c.pk ? " 🔑" : ""} · <em>${esc(c.type||"")}</em></span>
+      <textarea data-col="${esc(c.name)}" rows="1" ${c.pk ? "readonly" : ""}>${esc(v)}</textarea></label>`;
+  }
+  f += `<div class="row" style="margin-top:12px">
+    <button class="act good" onclick="dbSave('${ctxId}',${i})">Save changes</button>
+    <button class="act" onclick="dbCloseModal()">Cancel</button></div>`;
+  openModal(f);
+}
+
+async function dbSave(ctxId, i) {
+  const ctx = dbCtx[ctxId]; if (!ctx) return;
+  const row = ctx.rows[i], cols = ctx.columns;
+  const params = { op: "update", table: ctx.table };
+  for (const c of dbKeyCols(cols)) params["pk." + c.name] = row[c.name] == null ? "" : row[c.name];
+  let changed = 0;
+  document.querySelectorAll("#modal textarea[data-col]").forEach(t => {
+    const col = t.getAttribute("data-col");
+    if (cols.find(c => c.name === col)?.pk) return;   // PK is the key, not editable
+    const nv = t.value, ov = row[col] == null ? "" : row[col];
+    if (nv !== ov) { params["set." + col] = nv; changed++; }
+  });
+  if (!changed) { alert("No changes to save."); return; }
+  const r = await post("/api/db", params);
+  if (r && !r.ok) { alert("Failed: " + (r.error || "error")); return; }
+  dbCloseModal();
+  dbRefresh();
+}
+
+async function dbDelete(ctxId, i) {
+  const ctx = dbCtx[ctxId]; if (!ctx) return;
+  if (!confirm("Delete this row from " + ctx.table + "? This cannot be undone.")) return;
+  const row = ctx.rows[i], cols = ctx.columns;
+  const params = { op: "delete", table: ctx.table };
+  for (const c of dbKeyCols(cols)) params["pk." + c.name] = row[c.name] == null ? "" : row[c.name];
+  const r = await post("/api/db", params);
+  if (r && !r.ok) { alert("Failed: " + (r.error || "error")); return; }
+  dbRefresh();
+}
+
+function openModal(html) { document.getElementById("modal-box").innerHTML = html; document.getElementById("modal").hidden = false; }
+function dbCloseModal() { document.getElementById("modal").hidden = true; document.getElementById("modal-box").innerHTML = ""; }
+document.getElementById("modal").addEventListener("click", e => { if (e.target.id === "modal") dbCloseModal(); });
+
+// ---------------------------------------------------------------- Transfer
+let xferFrom = "", xferTo = "", xferCanExecute = false;
+
+function renderTransfer() {
+  document.getElementById("transfer").innerHTML = `
+    <div class="warnbar">⚠ Player-data transfer <b>moves</b> everything owned by the source username onto the destination
+      (source wins on conflicts) and clears the source. Player data is keyed by UUID, so this resolves both usernames to
+      their accounts. <b>Both players must be offline.</b> A full backup is written to plugins/TriCore/backups before
+      anything changes. Writes to the live database, data files, and world data (inventory/XP/etc.).</div>
+    <div class="toolbar">
+      <input class="inp" id="xfer-from" placeholder="source username (data FROM)" value="${esc(xferFrom)}"
+             onkeydown="if(event.key==='Enter')xferPreview()">
+      <span style="align-self:center">→</span>
+      <input class="inp" id="xfer-to" placeholder="destination username (data TO)" value="${esc(xferTo)}"
+             onkeydown="if(event.key==='Enter')xferPreview()">
+      <button class="act" onclick="xferPreview()">Preview</button>
+    </div>
+    <div id="xfer-result"><div class="notice">Enter a source and destination username, then Preview.</div></div>`;
+}
+
+function xferBadge(x) {
+  return `${esc(x.name)} <span class="muted" style="font-weight:400">${esc(x.uuid)}</span> ` +
+    (x.online ? '<span class="pill enemy">online</span>' : '<span class="pill ally">offline</span>');
+}
+
+async function xferPreview() {
+  xferFrom = (document.getElementById("xfer-from").value || "").trim();
+  xferTo = (document.getElementById("xfer-to").value || "").trim();
+  const res = document.getElementById("xfer-result");
+  if (!xferFrom || !xferTo) { res.innerHTML = `<div class="notice">Enter both usernames.</div>`; return; }
+  res.innerHTML = `<div class="notice">Loading preview…</div>`;
+  const d = await getJson(`/api/transfer?from=${encodeURIComponent(xferFrom)}&to=${encodeURIComponent(xferTo)}`);
+  if (!d) return;
+  if (!d.ok) { xferCanExecute = false; res.innerHTML = `<div class="notice">${esc(d.error || "error")}</div>`; return; }
+  xferCanExecute = !!d.canExecute;
+  let h = `<h2>Preview</h2>
+    <div class="fac"><div class="row"><b>From&nbsp;</b> ${xferBadge(d.from)}</div>
+      <div class="row"><b>To&nbsp;&nbsp;&nbsp;</b> ${xferBadge(d.to)}</div></div>`;
+  if (d.warnings && d.warnings.length) h += `<div class="warnbar">` + d.warnings.map(w => "• " + esc(w)).join("<br>") + `</div>`;
+  h += `<h3>Database rows</h3><table><tr><th>Table</th><th>Source</th><th>Destination</th></tr>`;
+  if (!d.sql.length) h += `<tr><td colspan="3" class="muted">No stored rows for the source.</td></tr>`;
+  for (const r of d.sql) {
+    h += `<tr><td>${esc(r.table)}</td><td>${r.sourceRows}</td>
+      <td>${r.destRows ? `<span class="pill enemy">${r.destRows} — overwritten</span>` : '<span class="muted">0</span>'}</td></tr>`;
+  }
+  h += `</table>`;
+  const wf = o => ["playerdata","advancements","stats"].filter(k => o && o[k]).join(", ") || "none";
+  h += `<h3 style="margin-top:16px">World data / items</h3>
+    <div class="fac"><div class="row"><b>Source has:</b> ${esc(wf(d.world.source))}</div>
+      <div class="row"><b>Destination has:</b> ${esc(wf(d.world.destination))}
+        <span class="muted">(overwritten where the source has it)</span></div></div>`;
+  const mods = d.modules || {};
+  const on = Object.keys(mods).filter(k => mods[k]);
+  h += `<div class="muted" style="margin:10px 0">In-scope modules: ${on.length ? on.map(esc).join(", ") : "core only"}</div>`;
+  h += `<div class="row" style="margin-top:12px">
+    <button class="act danger" ${xferCanExecute ? "" : "disabled"} onclick="xferExecute()">Transfer &amp; clear source</button>
+    <button class="act" onclick="xferPreview()">Refresh preview</button></div>`;
+  if (!xferCanExecute) h += `<div class="muted" style="margin-top:6px">Resolve the warnings above to enable the transfer.</div>`;
+  res.innerHTML = h;
+}
+
+async function xferExecute() {
+  if (!xferCanExecute) return;
+  if (!confirm(`Move ALL data from "${xferFrom}" onto "${xferTo}" and clear the source?\n\nThis writes to the live server (a backup is saved first).`)) return;
+  const res = document.getElementById("xfer-result");
+  res.innerHTML = `<div class="notice">Transferring…</div>`;
+  const d = await post("/api/transfer", { action: "transfer", from: xferFrom, to: xferTo });
+  if (!d) return;
+  if (!d.ok) { res.innerHTML = `<div class="notice">Failed: ${esc(d.error || "error")}</div>`; return; }
+  xferCanExecute = false;
+  let h = `<h2>Transfer complete</h2>
+    <div class="fac"><div class="row"><b>From&nbsp;</b> ${xferBadge(d.from)}</div>
+      <div class="row"><b>To&nbsp;&nbsp;&nbsp;</b> ${xferBadge(d.to)}</div>
+      <div class="row muted">Backup saved: ${esc(d.backup)}</div></div>`;
+  h += `<h3>Database rows moved</h3><table><tr><th>Table</th><th>Rows</th></tr>`;
+  const sql = d.sql || {}, keys = Object.keys(sql);
+  if (!keys.length) h += `<tr><td colspan="2" class="muted">none</td></tr>`;
+  for (const k of keys) h += `<tr><td>${esc(k)}</td><td>${sql[k]}</td></tr>`;
+  h += `</table>`;
+  if (d.stores && d.stores.length) {
+    h += `<h3 style="margin-top:16px">File-backed stores</h3><table><tr><th>Store</th><th>Result</th></tr>`;
+    for (const s of d.stores) h += `<tr><td>${esc(s.store)}</td><td>${esc(s.result)}</td></tr>`;
+    h += `</table>`;
+  }
+  if (d.world && d.world.length) {
+    h += `<h3 style="margin-top:16px">World data / items</h3><table><tr><th>File</th><th>Action</th></tr>`;
+    for (const w of d.world) h += `<tr><td>${esc(w.file)}</td><td>${esc(w.action)}</td></tr>`;
+    h += `</table>`;
+  }
+  if (d.warnings && d.warnings.length) h += `<div class="warnbar" style="margin-top:14px">` + d.warnings.map(w => "• " + esc(w)).join("<br>") + `</div>`;
+  res.innerHTML = h;
+}
+
+// ---------------------------------------------------------------- tabs
+function show(tab) {
+  active = tab;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  ["stats","factions","players","roles","database","transfer"].forEach(t => document.getElementById(t).hidden = (t !== tab));
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  if (tab === "stats") { renderStats(); refreshTimer = setInterval(renderStats, 5000); }
+  else if (tab === "factions") renderFactions();
+  else if (tab === "players") renderPlayers();
+  else if (tab === "roles") renderRoles();
+  else if (tab === "database") renderDatabase();
+  else if (tab === "transfer") renderTransfer();
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+show("stats");
+</script>
+</body>
+</html>

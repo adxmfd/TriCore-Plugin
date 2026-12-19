@@ -1,0 +1,346 @@
+# All messages use MiniMessage formatting: https://docs.advntr.dev/minimessage/format.html
+# Use <prefix> for the plugin prefix. Dynamic values (<player>, <home>, ...) are
+# inserted as literal text and are NOT parsed as MiniMessage (safe from injection).
+
+prefix: "<gradient:#00c6ff:#0072ff><bold>TriCore</bold></gradient> <dark_gray>»</dark_gray> "
+
+general:
+  no-permission: "<prefix><red>You don't have permission to do that."
+  player-only: "<prefix><red>Only players can use this command."
+  player-not-found: "<prefix><red>Player <white><player></white> was not found."
+  unknown-command: "<prefix><red>Unknown subcommand."
+  reloaded: "<prefix><green>Configuration reloaded."
+  must-authenticate: "<prefix><red>You must log in before doing that."
+  # Server join/leave broadcasts. Kept identical in style so join and leave MATCH (and match the /vanish fake
+  # messages below). <player> is the plain player name. Set either to "" (blank) to fall back to the vanilla message.
+  join-message: "<yellow><player> joined the game"
+  quit-message: "<yellow><player> left the game"
+
+auth:
+  # <bot> = the Discord bot's name, <code> = the one-time verification code.
+  prompt-register: "<prefix><aqua>Welcome! Link your Discord to play — run <white>/register</white> to get a code."
+  register-code: "<prefix><aqua>To register, DM <white><bot></white> on Discord with this code: <white><code></white>"
+  prompt-login: "<prefix><aqua>Welcome back! Log in with <white>/login <password></white> — the password the bot DM'd you."
+  usage-login: "<prefix><yellow>Usage: /login <password>  <gray>(change it by DMing the bot: changepassword <new>)"
+  discord-unavailable: "<prefix><red>Discord login is currently unavailable. Please contact an admin."
+  discord-linked: "<prefix><green>Discord verified — you're registered and logged in! Check your DMs for your password."
+  login-success: "<prefix><green>Logged in! Welcome back."
+  already-registered: "<prefix><red>This account is already registered — use <white>/login</white> instead."
+  not-registered: "<prefix><red>This account is not registered yet — use <white>/register</white>."
+  already-logged-in: "<prefix><yellow>You are already logged in."
+  not-logged-in: "<prefix><red>You are not logged in."
+  logout-success: "<prefix><green>You have been logged out."
+  unregister-confirm: "<prefix><yellow>This unlinks your Discord and deletes your account. Run <white>/unregister confirm</white> to proceed."
+  unregister-success: "<prefix><green>Your account has been deleted."
+  session-restored: "<prefix><green>Session restored — welcome back!"
+  floodgate-autologin: "<prefix><green>Bedrock account verified — welcome!"
+  # IP-based auto-login
+  ip-login-restored: "<prefix><green>Logged in automatically from your saved IP. <gray>(toggle with /loginwithip)"
+  ip-login-enabled: "<prefix><green>Auto-login by IP is now <white>ON<green> — this IP will log you in automatically."
+  ip-login-disabled: "<prefix><yellow>Auto-login by IP is now <white>OFF<yellow> — you'll enter your password each time."
+  ip-login-status-on: "<prefix><aqua>Auto-login by IP is <white>ON<aqua>. Use <white>/loginwithip off<aqua> to disable. Manage IPs by DMing the bot: <white>iplist<aqua>."
+  ip-login-status-off: "<prefix><aqua>Auto-login by IP is <white>OFF<aqua>. Use <white>/loginwithip on<aqua> to enable."
+  usage-loginwithip: "<prefix><yellow>Usage: /loginwithip <on|off>  <gray>(no argument shows the current setting)"
+  wrong-password: "<prefix><red>Incorrect password. <white><attempts></white> attempt(s) left."
+  # Shown when a locked-out account+IP tries to log in again. <time> = minutes remaining.
+  locked-out: "<prefix><red>Too many failed logins. Try again in <white><time></white> minute(s)."
+  kick-register-timeout: "<red>You took too long to register."
+  kick-login-timeout: "<red>You took too long to log in."
+  kick-too-many-attempts: "<red>Too many incorrect password attempts. Try again later."
+  admin-usage: "<prefix><yellow>Usage: /authadmin <forceregister|unregister|forcelogin|resetpassword|unlock|logout|audit|reload> [player] [password]"
+  admin-unregistered: "<prefix><green>Unregistered <white><player></white>."
+  admin-forcelogin: "<prefix><green>Force-logged-in <white><player></white>."
+  admin-forceregistered: "<prefix><green>Force-registered <white><player></white> (auto-login). Password: <white><password></white>"
+  admin-resetpassword: "<prefix><green>Reset <white><player></white>'s password to: <white><password></white>"
+  admin-unlocked: "<prefix><green>Cleared the login lockout for <white><player></white>."
+  admin-loggedout: "<prefix><green>Revoked <white><player></white>'s sessions."
+  # 2FA (Discord login approval)
+  2fa-pending: "<prefix><aqua>Check your Discord — approve this login by replying to the bot."
+  2fa-timeout: "<red>Login approval timed out."
+  2fa-denied-kick: "<red>This login was denied from Discord."
+  2fa-unavailable: "<red>Login approval is unavailable right now — please try again shortly."
+  # Account recovery
+  register-cooldown: "<prefix><yellow>Please wait <white><time></white>s before requesting another code."
+  forgot-cooldown: "<prefix><yellow>Please wait <white><time></white>s before requesting another reset."
+  forgot-no-discord: "<prefix><red>Your account has no linked Discord. Ask an admin to reset your password."
+  forgot-sent: "<prefix><green>A new password has been sent to your linked Discord."
+  # Link / unlink
+  link-code: "<prefix><aqua>To link Discord, DM <white><bot></white> this code: <white><code></white>"
+  link-already: "<prefix><yellow>Your account is already linked to a Discord account. Use /unlink first."
+  link-none: "<prefix><yellow>Your account has no linked Discord."
+  linked: "<prefix><green>Discord linked to your account!"
+  unlinked: "<prefix><green>Discord unlinked from your account."
+  # Security alerts / audit
+  ip-denied: "<red>Your IP is not allowed to connect to this server."
+  # Shown when an IP is temporarily blocked by the account-takeover / post-logout protections. <time> = minutes.
+  ip-temp-blocked: "<red>Your IP is temporarily blocked. Try again in <white><time></white> minute(s)."
+  alt-alert: "<prefix><gold>[Alt?] <white><player></white> shares IP <white><ip></white> with <white><count></white> accounts: <gray><players>"
+  audit-header: "<prefix><aqua>Security audit (<white><filter></white>):"
+  audit-entry: "<gray><time> <white><action></white> <dark_gray>|</dark_gray> <gray>actor=<white><actor></white> target=<white><target></white> ip=<white><ip></white> <dark_gray><detail></dark_gray>"
+  audit-empty: "<prefix><yellow>No matching audit entries."
+
+home:
+  usage-admindelhome: "<prefix><yellow>Usage: /admindelhome <player> <home>"
+  usage-adminlisthomes: "<prefix><yellow>Usage: /adminlisthomes <player>"
+  set-success: "<prefix><green>Home <white><home></white> set."
+  overwritten: "<prefix><green>Home <white><home></white> updated."
+  deleted: "<prefix><green>Home <white><home></white> deleted."
+  not-found: "<prefix><red>You have no home named <white><home></white>."
+  none: "<prefix><yellow>You have no homes. Set one with /sethome."
+  list-header: "<prefix><aqua>Your homes (<white><count></white>/<white><max></white>):"
+  list-entry: "<gray>- <white><home></white> <dark_gray>(<gray><world></gray>)</dark_gray>"
+  limit-reached: "<prefix><red>You have reached your home limit (<white><max></white>). Delete one first."
+  invalid-name: "<prefix><red>Invalid home name. Use letters, numbers, - and _ (max 32)."
+  teleporting: "<prefix><green>Teleporting to <white><home></white>..."
+  admin-none: "<prefix><yellow><player> has no homes."
+  admin-list-header: "<prefix><aqua><player>'s homes:"
+  admin-deleted: "<prefix><green>Deleted <white><player></white>'s home <white><home></white>."
+
+tpa:
+  usage-tpa: "<prefix><yellow>Usage: /tpa <player>"
+  usage-tpahere: "<prefix><yellow>Usage: /tpahere <player>"
+  cannot-self: "<prefix><red>You can't send a request to yourself."
+  cross-world-denied: "<prefix><red>You can't teleport across worlds."
+  on-cooldown: "<prefix><red>Please wait <white><time></white>s before sending another request."
+  request-sent: "<prefix><green>Request sent to <white><player></white>. It expires in <white><time></white>s."
+  request-received: "<prefix><aqua><white><player></white> wants to teleport to you. <green>/tpaccept <player></green> <dark_gray>|</dark_gray> <red>/tpdeny <player></red>"
+  request-received-here: "<prefix><aqua><white><player></white> wants YOU to teleport to them. <green>/tpaccept <player></green> <dark_gray>|</dark_gray> <red>/tpdeny <player></red>"
+  no-pending: "<prefix><red>You have no pending requests."
+  no-outgoing: "<prefix><red>You have no outgoing request to cancel."
+  from-not-online: "<prefix><red>That player is no longer online."
+  accepted-sender: "<prefix><green><white><player></white> accepted your request."
+  accepted-target: "<prefix><green>Request accepted."
+  denied-sender: "<prefix><red><white><player></white> denied your request."
+  denied-target: "<prefix><yellow>Request denied."
+  cancelled: "<prefix><yellow>Request cancelled."
+  expired-sender: "<prefix><yellow>Your request to <white><player></white> expired."
+  target-afk: "<prefix><yellow><white><player></white> is currently AFK — they may be slow to respond."
+
+teleport:
+  warmup: "<prefix><yellow>Teleporting in <white><time></white>s — don't move."
+  warmup-actionbar: "<yellow>Teleporting in <white><time></white>s..."
+  cancelled-move: "<prefix><red>Teleport cancelled — you moved."
+  cancelled-damage: "<prefix><red>Teleport cancelled — you took damage."
+  on-cooldown: "<prefix><red>You must wait <white><time></white>s before teleporting again."
+  success: "<prefix><green>Teleported!"
+
+# In-game line shown when a message arrives from the linked Discord channel.
+# <role> = the sender's highest Discord role badge (coloured), <name> = their server nickname
+# (coloured by their role colour), <message> = their text (inserted literally).
+discord:
+  chat-to-mc: "<gray>[<blue>Discord</blue>] <role><name><gray>: <message>"
+
+chat:
+  tag-set: "<prefix><green>Chat tag updated."
+  tag-cleared: "<prefix><green>Chat tag cleared."
+  tag-no-permission: "<prefix><red>You don't have access to that tag."
+  tag-unknown: "<prefix><red>Unknown tag. Yours: <white><tags></white>."
+  tag-usage: "<prefix><yellow>Usage: /chattag <tag|none>. Yours: <white><tags></white>."
+  color-set: "<prefix><green>Chat colour updated."
+  color-no-permission: "<prefix><red>You don't have access to that colour."
+  color-unknown: "<prefix><red>Unknown colour. Yours: <white><colors></white>."
+  color-usage: "<prefix><yellow>Usage: /chatcolor <color|none>. Yours: <white><colors></white>."
+  admin-tag-set: "<prefix><green>Set <white><player></white>'s chat tag to <white><tag></white>."
+  admin-tag-cleared: "<prefix><green>Cleared <white><player></white>'s chat tag."
+  admin-tag-unknown: "<prefix><red>Unknown tag. Configured: <white><tags></white>."
+
+trade:
+  usage: "<prefix><yellow>Usage: /trade <player|accept|deny|cancel> [player]"
+  cannot-self: "<prefix><red>You can't trade with yourself."
+  on-cooldown: "<prefix><red>Please wait <white><time></white>s before sending another trade request."
+  request-sent: "<prefix><green>Trade request sent to <white><player></white>. It expires in <white><time></white>s."
+  request-received: "<prefix><aqua><white><player></white> wants to trade. <green>/tradeaccept <player></green> <dark_gray>|</dark_gray> <red>/trade deny <player></red>"
+  no-pending: "<prefix><red>You have no pending trade requests."
+  from-not-online: "<prefix><red>That player is no longer online."
+  accepted: "<prefix><green>Trade opened with <white><player></white>."
+  denied-sender: "<prefix><red><white><player></white> denied your trade request."
+  denied-target: "<prefix><yellow>Trade request denied."
+  cancelled: "<prefix><yellow>Trade cancelled."
+  expired-sender: "<prefix><yellow>Your trade request to <white><player></white> expired."
+  not-in-region: "<prefix><red>You must be inside the trade area to trade here."
+  left-region-cancelled: "<prefix><red>Trade cancelled — a trader left the trade area."
+  partner-busy: "<prefix><red><white><player></white> is already in a trade."
+  busy: "<prefix><red>You're already in a trade."
+  confirmed-wait: "<prefix><green>You confirmed — waiting for <white><player></white>."
+  completed: "<prefix><green>Trade complete!"
+  items-returned: "<prefix><yellow>Your offered items were returned."
+  overflow-dropped: "<prefix><yellow>Your inventory was full — some items were dropped at your feet."
+
+faction:
+  # success
+  created: "<prefix><green>Faction <white><faction></white> created with tag <white>[<tag>]</white>!"
+  disbanded: "<prefix><yellow>Your faction has been disbanded."
+  tag-set: "<prefix><green>Faction tag set to <white>[<tag>]</white>."
+  color-set: "<prefix><green>Faction colour set to <white><color></white>."
+  invited: "<prefix><green>Invited <white><player></white> to your faction."
+  invite-received: "<prefix><aqua><white><player></white> invited you to <white><faction></white>. Use <white>/f join <faction></white> to accept."
+  joined: "<prefix><green>You joined <white><faction></white>."
+  left: "<prefix><yellow>You left your faction."
+  kicked: "<prefix><green>Kicked <white><player></white> from your faction."
+  transferred: "<prefix><green>Transferred leadership to <white><player></white>."
+  relation-set: "<prefix><green>Set relation to <white><faction></white>: <white><relation></white>."
+  ally-requested: "<prefix><aqua>Alliance offered to <white><faction></white> — they must accept with <white>/f ally <faction></white>."
+  now-allied: "<prefix><green>You are now allied with <white><faction></white>!"
+  already-allied: "<prefix><yellow>You're already allied with <white><faction></white>."
+  rival-set: "<prefix><gold>You now regard <white><faction></white> as a rival."
+  neutral-set: "<prefix><green>You are now neutral toward <white><faction></white>."
+  at-war: "<prefix><red>You can't ally a faction you're at war with."
+  # errors
+  name-taken: "<prefix><red>A faction with that name already exists."
+  invalid-name: "<prefix><red>Invalid faction name. Use letters, numbers, _ (2-16 chars)."
+  invalid-tag: "<prefix><red>Faction tags must be 1-6 letters/numbers."
+  invalid-color: "<prefix><red>That colour isn't allowed."
+  tag-taken: "<prefix><red>That tag is already in use."
+  already-in: "<prefix><red>You're already in a faction."
+  not-in: "<prefix><red>You're not in a faction."
+  not-leader: "<prefix><red>Only the faction leader can do that."
+  leader-cant-leave: "<prefix><red>You lead this faction — transfer leadership (<white>/f transfer <player></white>) or disband it first."
+  not-found: "<prefix><red>No faction by that name."
+  not-invited: "<prefix><red>You don't have an invite to that faction."
+  target-in: "<prefix><red>That player is already in a faction."
+  target-not-in: "<prefix><red>That player isn't in your faction."
+  self: "<prefix><red>You can't target yourself / your own faction."
+  full: "<prefix><red>That faction is full."
+  echest-opened: "<prefix><green>Opening your faction ender chest."
+  ok: "<prefix><green>Done."
+  # faction chat
+  chat-on: "<prefix><green>Faction chat <white>enabled<green> — your messages now go to your faction."
+  chat-off: "<prefix><yellow>Faction chat disabled."
+  # tag styling
+  style-set: "<prefix><green>Faction tag style updated."
+  # roles (RBAC)
+  no-perm: "<prefix><red>Your faction role can't do that."
+  role-exists: "<prefix><red>A role with that name already exists."
+  role-not-found: "<prefix><red>No role by that name."
+  role-protected: "<prefix><red>The Leader and Member roles can't be changed."
+  rank-too-high: "<prefix><red>You can't manage a role or member at or above your own rank."
+  invalid-rank: "<prefix><red>Rank must be a whole number 1 or higher."
+  role-created: "<prefix><green>Role <white><role></white> created (rank <white><rank></white>)."
+  role-deleted: "<prefix><yellow>Role <white><role></white> deleted."
+  role-perm-set: "<prefix><green>Role <white><role></white>: <white><perm></white> set to <white><state></white>."
+  role-assigned: "<prefix><green>Set <white><player></white>'s role to <white><role></white>."
+  roles-header: "<prefix><aqua>Roles in <white><faction></white>:"
+  roles-entry: "<gray>- <white><role></white> <dark_gray>(rank <rank>)</dark_gray> <dark_gray>[<gray><perms></gray>]"
+  # info / list
+  info-header: "<prefix><aqua>Faction <white><faction></white> <gray>[<tag>]"
+  info-line: "<gray>Leader: <white><leader></white> <dark_gray>|</dark_gray> Members: <white><members></white> <dark_gray>|</dark_gray> Colour: <white><color></white>"
+  info-relations: "<gray>Allies: <green><allies></green> <dark_gray>|</dark_gray> Rivals: <red><rivals></red>"
+  list-empty: "<prefix><yellow>There are no factions yet."
+  list-header: "<prefix><aqua>Factions (<white><count></white>):"
+  list-entry: "<gray>- <white>[<tag>] <faction></white> <dark_gray>(<gray><members> members, led by <leader></gray>)"
+  # history log (/f history, /tricore faction history)
+  history-header: "<prefix><aqua>History of <white><faction></white>:"
+  history-entry: "<dark_gray>[<gray><time></gray>]</dark_gray> <gray><detail></gray>"
+  history-empty: "<prefix><yellow><white><faction></white> has no history yet."
+  # wars (event-based; a scoreboard overlay — never enables griefing)
+  war-declared: "<prefix><gold>War declaration sent to <white><faction></white>. They must accept with <white>/f war accept</white>."
+  war-started: "<prefix><red>War with <white><faction></white> begins!"
+  war-already: "<prefix><red>You're already in a war (or prep) with <white><faction></white>."
+  war-pending: "<prefix><yellow>You've already declared war on <white><faction></white> — awaiting their acceptance."
+  war-no-pending: "<prefix><red><white><faction></white> hasn't declared war on you."
+  war-allied: "<prefix><red>You're allied with <white><faction></white>. Break the alliance first (<white>/f neutral</white>)."
+  war-none: "<prefix><yellow>Your faction isn't in any wars."
+  war-header: "<prefix><aqua>Your faction's wars:"
+  war-entry: "<gray>- vs <white><faction></white> <dark_gray>(<gray><state></gray>, <gray><objective></gray>)</dark_gray> <yellow><score></yellow>"
+  # usage
+  help: "<prefix><yellow>/f create|tag|color|invite|join|leave|kick|transfer|ally|rival|neutral|war|echest|info|list|history|disband"
+  usage-war: "<prefix><yellow>Usage: /f war <declare <faction> [kills|control|relic|siege]|accept <faction>|list>"
+  usage-create: "<prefix><yellow>Usage: /f create <name> <1-6 char tag>"
+  usage-tag: "<prefix><yellow>Usage: /f tag <1-6 char tag>"
+  usage-color: "<prefix><yellow>Usage: /f color <colour>"
+  usage-invite: "<prefix><yellow>Usage: /f invite <player>"
+  usage-join: "<prefix><yellow>Usage: /f join <faction>"
+  usage-kick: "<prefix><yellow>Usage: /f kick <player>"
+  usage-transfer: "<prefix><yellow>Usage: /f transfer <player>"
+  usage-relation: "<prefix><yellow>Usage: /f <ally|rival|neutral> <faction>"
+  usage-role: "<prefix><yellow>Usage: /f role <create <name> <rank>|delete <name>|list|perm <role> <perm> <on|off>>"
+  usage-setrole: "<prefix><yellow>Usage: /f setrole <player> <role>"
+  # GUI chat prompts (shown when a menu button asks you to type a value; type "cancel" to abort)
+  prompt-create: "<prefix><aqua>Type your faction as <white>name tag<aqua> in chat <gray>(e.g. Warlords WARLD)<aqua>, or type <white>cancel<aqua>."
+  prompt-name: "<prefix><aqua>Type a name for your faction in chat <gray>(2-16 letters/numbers)<aqua>, or type <white>cancel<aqua>."
+  prompt-tag: "<prefix><aqua>Type your faction's 1-6 character tag in chat, or type <white>cancel<aqua>."
+  prompt-color: "<prefix><aqua>Type a colour name or <white>#hex<aqua> in chat, or type <white>cancel<aqua>."
+  prompt-invite: "<prefix><aqua>Type the name of the player to invite, or type <white>cancel<aqua>."
+  prompt-role-create: "<prefix><aqua>Type the new role as <white>name rank<aqua> in chat <gray>(e.g. Officer 5)<aqua>, or type <white>cancel<aqua>."
+
+spawn:
+  teleporting: "<prefix><green>Teleporting to spawn — stand still."
+  not-set: "<prefix><red>Spawn has not been set yet. An op can set it with /setspawn."
+  set: "<prefix><green>Spawn set to your current location."
+
+warp:
+  set-success: "<prefix><green>Warp <white><warp></white> set."
+  overwritten: "<prefix><green>Warp <white><warp></white> updated."
+  deleted: "<prefix><green>Warp <white><warp></white> deleted."
+  not-found: "<prefix><red>There is no warp named <white><warp></white>."
+  none: "<prefix><yellow>There are no warps yet."
+  no-permission: "<prefix><red>You don't have access to the warp <white><warp></white>."
+  list-header: "<prefix><aqua>Warps (<white><count></white>):"
+  list-entry: "<gray>- <white><warp></white> <dark_gray>(<gray><world></gray>)</dark_gray>"
+  invalid-name: "<prefix><red>Invalid warp name. Use letters, numbers, - and _ (max 32)."
+  teleporting: "<prefix><green>Warping to <white><warp></white>..."
+  usage-setwarp: "<prefix><yellow>Usage: /setwarp <name> [restricted]"
+  usage-delwarp: "<prefix><yellow>Usage: /delwarp <name>"
+  import-started: "<prefix><yellow>Importing EssentialsX warps..."
+  import-done: "<prefix><green>Imported <white><count></white> warp(s) from EssentialsX."
+  import-none: "<prefix><yellow>No new EssentialsX warps found to import."
+
+afk:
+  now-afk: "<prefix><gray>You are now AFK."
+  no-longer-afk: "<prefix><gray>You are no longer AFK."
+  # <player> = the player, <reason> = " — their message" (or empty) when they went AFK.
+  now-afk-broadcast: "<prefix><gray><white><player></white> is now AFK<reason>."
+  no-longer-afk-broadcast: "<prefix><gray><white><player></white> is no longer AFK."
+  kicked: "<yellow>You were kicked for being idle too long."
+
+playtime:
+  self: "<prefix><aqua>You have played for <white><time></white>."
+  other: "<prefix><aqua><white><player></white> has played for <white><time></white>."
+  never: "<prefix><red>Never seen <white><player></white>."
+  unknown: "<prefix><yellow>Couldn't read <white><player></white>'s playtime."
+  online-only: "<prefix><red><white><player></white> must be online to check their playtime."
+
+hat:
+  worn: "<prefix><green>You are now wearing that as a hat."
+  removed: "<prefix><yellow>Hat removed."
+  empty: "<prefix><red>Hold an item to wear it as a hat."
+
+seen:
+  online: "<prefix><green><white><player></white> is online now."
+  last: "<prefix><aqua><white><player></white> was last seen <white><time></white> ago."
+  never: "<prefix><red>Never seen <white><player></white>."
+  usage: "<prefix><yellow>Usage: /seen <player>"
+
+rtp:
+  searching: "<prefix><aqua>Finding a safe random spot..."
+  teleporting: "<prefix><green>Teleporting to a random location — stand still."
+  failed: "<prefix><red>Couldn't find a safe spot — please try again."
+  world-invalid: "<prefix><red>Random teleport isn't available here."
+
+xray:
+  # <player> <block> <count> <seconds> <x> <y> <z> <world>
+  alert: "<prefix><red><bold>[X-Ray]</bold> <white><player></white> mined <yellow><count>x</yellow> <white><block></white> within <yellow><seconds>s</yellow> at <white><x>, <y>, <z></white> <gray>(<world>)"
+
+vanish:
+  enabled: "<prefix><green>You are now vanished."
+  disabled: "<prefix><yellow>You are no longer vanished."
+  enabled-other: "<prefix><green>Vanished <white><player></white>."
+  disabled-other: "<prefix><yellow>Unvanished <white><player></white>."
+  actionbar: "<gray>You are vanished"
+  # Vanilla-style fake messages shown to everyone else when toggling vanish.
+  fake-quit: "<yellow><player> left the game"
+  fake-join: "<yellow><player> joined the game"
+
+ban:
+  # Broadcast to everyone in-game (and relayed to Discord) when a player is banned. <player> = banned name.
+  hammer: "<red><bold>⚡</bold> <white><player></white> was struck by the ban hammer!"
+
+watchdog:
+  # Staff heads-up (tricore.watchdog.alert). <player> <check> <vl> <details>
+  alert: "<prefix><gold><bold>[Watchdog]</bold></gold> <white><player></white> <gray>flagged</gray> <yellow><check></yellow> <gray>(vl <vl>)</gray> <dark_gray><details>"
+  # Broadcast to everyone when Watchdog removes a cheater. <player> <check>
+  removed: "<red><bold>🐞 Watchdog</bold> <white><player></white> <red>was removed for cheating!</red> <gray>(<check>)"
+  # Shown to the removed player on their kick/ban screen. <check>
+  kick-screen: "<red><bold>Watchdog</bold>\n<white>You were removed for an unfair advantage.</white>\n<gray>Detected: <check>\n<dark_gray>Think this is a mistake? Contact staff."
+  # Periodic Hypixel-style summary. <count> <window>
+  stats-broadcast: "<gold><bold>🐞 Watchdog</bold> <yellow>removed <white><count></white> cheater(s)</yellow> <gray>in the last <window>."

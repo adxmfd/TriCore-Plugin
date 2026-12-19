@@ -1,0 +1,1278 @@
+# =====================================================================
+#  TriCore — combined Auth + Homes + TPA
+#  Reload with /tricore reload (or /tpareload)
+# =====================================================================
+
+# Internal — do not edit. Tracks the config format so upgrades can migrate/merge new keys safely.
+config-version: 2
+
+# ---------------------------------------------------------------------
+#  Optional modules. Disable one to skip constructing it entirely at startup.
+# ---------------------------------------------------------------------
+modules:
+  # Monument — physical 12-relic progression system. Config in monument.yml, state in data/monument.yml.
+  monument: true
+  # Graves — on death (and combat-log), a player's items + XP go into a recoverable grave. See graves.* below.
+  graves: true
+  # Combat tagging — PvP fights can't be escaped into safe zones; logging out mid-fight is a death. See combat.*.
+  combat-log: true
+  # PickMeUp — sneak + right-click an entity (empty hand) to carry it on your head, then set it down or throw it.
+  pickmeup: true
+  # Crowns — craft a head-equippable crown from various materials; each grants a fixed armor bonus. See crowns.*.
+  crowns: true
+  # Nametag — colour the overhead nameplate like the tab list + show hearts under the name. See nametag.* below.
+  nametag: true
+  # Dungeons + RPG (Season 2, in development). OFF by default — turning it on currently only registers the inert
+  # custom-item catalog and enables /tricore item (admin-only). Nothing player-facing until the system is complete.
+  dungeon: false
+
+storage:
+  # "sqlite" (default; file plugins/TriCore/tricore.db) or "mysql" (MySQL/MariaDB — see below).
+  type: sqlite
+  # Used only when type: mysql. The bundled MariaDB driver also connects to MySQL servers.
+  mysql:
+    host: localhost
+    port: 3306
+    database: tricore
+    username: root
+    password: ""
+
+# ---------------------------------------------------------------------
+#  Cross-server sync (Velocity/BungeeCord networks). Needs a SHARED backend (storage.type: mysql).
+#  Broadcasts home/chat cache invalidations to other backends via plugin messaging so they don't
+#  serve stale data. Auth carries across servers automatically via the shared sessions table.
+# ---------------------------------------------------------------------
+sync:
+  enabled: false
+
+# ---------------------------------------------------------------------
+#  Authentication (offline / cracked servers)
+# ---------------------------------------------------------------------
+auth:
+  # Master switch. On online-mode (premium) servers you may set this false.
+  enabled: true
+
+  # Seconds to finish registering (Discord code) or to log in (/login) before being kicked. 0 = none.
+  register-timeout-seconds: 120
+  login-timeout-seconds: 120
+  # Failed /login attempts (counted per account+IP) before a temporary lockout. 0 = unlimited.
+  # The counter is persisted, so disconnecting and reconnecting no longer resets the allowance.
+  max-login-attempts: 5
+  # Failures are counted within this rolling window; older failures fall off. (minutes)
+  attempt-window-minutes: 10
+  # Base lockout once the limit is hit, for that account+IP. (minutes)
+  lockout-minutes: 15
+  # Escalate the lockout on repeat offenses: each successive lockout doubles, capped below.
+  lockout-backoff: true
+  lockout-max-minutes: 1440   # 24h cap for the escalating backoff
+
+  # Cooldown between /register requests, per player (blunts code-spam). 0 = none.
+  register-cooldown-seconds: 30
+  # Cooldown between /forgotpassword requests, per player. Higher than register — a reset rotates the
+  # password, revokes sessions, and DMs Discord, so it must not be spammable by an impersonator. 0 = none.
+  forgot-cooldown-seconds: 300
+
+  # Alert staff (tricore.auth.alerts) when MORE than this many accounts share a login IP (alt signal).
+  # 0 disables. Mind CGNAT/shared households — this is a heads-up, not an auto-punishment.
+  alt-threshold: 0
+
+  # Trusted-IP pinning (P2-6): remember every IP an account has successfully logged in / registered from,
+  # and treat any *other* IP as a "new IP" for the Discord 2FA prompt below. Stronger than remembering
+  # just the single last IP. When false, "new IP" falls back to a bare last-IP comparison.
+  trusted-ip:
+    enabled: true
+
+  # Security audit log: records logins, lockouts, registrations, password changes, admin actions, etc.
+  # to plugins/TriCore/tricore.db (table audit_log). View with /authadmin audit [player|recent].
+  audit:
+    enabled: true
+
+  # IP allow/deny (checked at connect, before the account loads). CIDR (a.b.c.d/n, IPv4) or exact IPs.
+  # If 'allow' is non-empty it becomes a whitelist (only listed IPs may join). 'deny' always blocks.
+  ip:
+    allow: []
+    deny: []
+
+  # Dynamic per-IP protection (temporary blocks; in-memory, cleared on restart).
+  ip-protection:
+    enabled: true
+    # Account-takeover reclaim: if a NEW IP logs into an account (kicking the original IP), and the
+    # original IP logs back in within 'reclaim-window-seconds', the takeover IP is blocked for
+    # 'block-minutes' the next time it tries to connect to that account.
+    takeover-reclaim:
+      enabled: true
+      reclaim-window-seconds: 60
+      block-minutes: 5
+    # Post-logout brute force: after an account logs out, if a single IP fails that account's password
+    # 'max-fails' or more times, that IP is blocked for 'block-minutes'.
+    post-logout-bruteforce:
+      enabled: true
+      max-fails: 3
+      block-minutes: 20
+
+  # Sessions: after logging in, reconnecting from the SAME IP within this many minutes skips the login
+  # prompt. Sessions are now revocable — a logout, password change/reset, /unregister, or
+  # /authadmin logout invalidates them (so a rotated password can't be bypassed via a stale session).
+  # 0 disables sessions. Default 180 = re-login every 3 hours.
+  session-duration-minutes: 180
+
+  # IP-based auto-login: the first time a player logs in with their password, that IP is remembered and
+  # future joins from it authenticate automatically (no password). New IPs are NOT remembered automatically —
+  # players add more by DMing the bot `addip` / manage them with `iplist` / `removeip`, and opt out per
+  # account with /loginwithip (or the bot's `loginwithip off`). Set enabled:false to disable server-wide.
+  ip-login:
+    enabled: true
+
+  # What an unauthenticated player is prevented from doing.
+  restrictions:
+    freeze-movement: true       # can look around but not walk
+    block-chat: true
+    block-commands: true        # everything except allowed-commands below
+    block-interaction: true
+    block-block-changes: true
+    block-inventory: true
+    block-item-drop-pickup: true
+    block-damage: true
+    prevent-hunger-loss: true
+    apply-blindness: true
+
+  # Commands an unauthenticated player may still run (lowercase, no leading slash).
+  allowed-commands:
+    - register
+    - reg
+    - login
+    - l
+    - forgotpassword
+
+# ---------------------------------------------------------------------
+#  Floodgate (Bedrock players via Geyser)
+# ---------------------------------------------------------------------
+floodgate:
+  # Bedrock players are already Xbox-authenticated. When true they are
+  # auto-registered + logged in and never see the Discord prompt.
+  auto-login: true
+
+# ---------------------------------------------------------------------
+#  Discord login bot  (TriCore runs its OWN bot — DiscordSRV is not required)
+# ---------------------------------------------------------------------
+discord:
+  # The bot TOKEN is read from a .env file (key DISCORD_BOT_TOKEN), NEVER from this config.
+  # TriCore auto-creates plugins/TriCore/.env on first start; paste your token there.
+  # The bot MUST have the "MESSAGE CONTENT" privileged intent enabled in the Discord
+  # Developer Portal (Bot -> Privileged Gateway Intents) so it can read DMed codes.
+
+  # "Playing ..." status shown on the bot. Blank to leave the status empty.
+  activity: "DM me your code to log in"
+
+  # One-time code shown in-game and DMed to the bot. Length and how long it stays valid.
+  code-length: 6
+  code-expiry-seconds: 300
+  # Invalid registration-code DMs allowed per Discord user before a cooldown (blunts code-guessing). 0 = unlimited.
+  code-max-attempts: 5
+
+  # Length of the random password the bot generates and DMs on registration.
+  generated-password-length: 16
+
+  # ---- Two-factor login approval (opt-in). Requires a linked Discord account. ----
+  # When enabled, a login DMs the linked user a yes/no approval before completing.
+  2fa:
+    enabled: false
+    mode: "new-ip"          # "new-ip" = only when logging in from an unseen IP; "always" = every login
+    timeout-seconds: 120    # how long the player waits for approval before being kicked
+    fail-open: true         # if the bot is down: true = allow the login, false = deny it
+    dm-prompt: "A login to your Minecraft account was requested from IP {ip}. Reply YES to approve or NO to deny."
+
+  # ---- Role sync: Discord roles -> LuckPerms groups (opt-in). Needs LuckPerms installed; TriCore
+  #      auto-enables the privileged GUILD_MEMBERS intent when this (or require-role-ids) is set. Only
+  #      the mapped groups are touched on sync, so manual /lp grants survive. ----
+  role-sync:
+    enabled: false
+    mappings:
+      # "<discord-role-id>": "<luckperms-group>"
+      "000000000000000000": "vip"
+
+  # ---- Role-gated registration: only members holding one of these Discord roles may /register.
+  #      Empty list = no gate. Also uses the GUILD_MEMBERS intent. ----
+  require-role-ids: []
+  # If the member's roles can't be read (bot down / not cached), allow registration anyway.
+  require-role-fail-open: true
+
+  # ---- Bridge (DiscordSRV-style). A blank channel id turns that feature off. ----
+  # Two-way chat relay + join/leave/death feed go to this channel:
+  chat-channel-id: ""
+  broadcast-join-leave: true
+  broadcast-deaths: true
+  # Mirror the server console to this channel and accept commands typed in it:
+  console-channel-id: ""
+  console-log-level: INFO          # minimum level mirrored: INFO, WARN, or ERROR
+  console-flush-seconds: 2         # how often batched console lines are sent (avoids rate limits)
+  # Discord user IDs allowed to run ANY server command: the /mc slash command AND the console channel.
+  # This is the highest privilege — keep it to trusted admins only.
+  console-command-users:
+    - "000000000000000000"
+
+  # Discord role IDs whose members may use ONLY the moderation slash commands: /ban, /kick, /unban,
+  # /tempban. They cannot use /mc or the console channel (those stay limited to console-command-users).
+  mod-role-ids:
+    - "000000000000000000"
+
+  # Server status message. When the bot connects, it posts "server online" here with the live player
+  # count, and edits that message as players join/leave until the server stops. Blank = disabled.
+  status-channel-id: ""
+  status-started: "Server is now online!"
+  status-stopped: "Server is shutting down."
+  # Shown (with a white ⚪ + white accent) on the live status message while the server whitelist is on.
+  status-whitelisted: "Server is whitelisted at this moment"
+
+  # High-severity security-audit events (lockouts, unregisters, password resets, 2FA denials, alt/IP
+  # alerts) are mirrored here as embeds. Blank = in-log only.
+  security-channel-id: ""
+  # Staff notices: Discord moderation actions (/ban etc.), new registrations, and account links. Blank = off.
+  staff-channel-id: ""
+
+  # Command log: mirrors commands run by staff to this channel as embeds. A player is "staff" when they
+  # hold any of the watched permissions below — grant these to your LuckPerms mod/admin groups.
+  command-log-channel-id: ""
+  command-log:
+    # When true, EVERY player's commands are logged. When false, only players holding one of the
+    # watched-permissions below are logged.
+    all-players: true
+    watched-permissions:
+      - "tricore.admin"
+      - "tricore.mod"
+
+  # Live faction-list embed (edited in place). Leader shows as their Discord mention if linked, else name.
+  faction-list-channel-id: ""
+
+  # Ban logs (EssentialsX / vanilla). Player bans (/ban, /tempban) and IP bans (/banip, /ban-ip) are
+  # logged to separate channels as embeds. Blank = that log is off. See the `ban-announce` section below
+  # for the in-game "ban hammer" broadcast + lightning sound.
+  player-ban-channel-id: ""
+  ip-ban-channel-id: ""
+
+  # Optional dedicated channels. Blank = fall back to chat-channel-id.
+  join-leave-channel-id: ""
+  death-channel-id: ""
+  # Optional webhook URL: when set, relayed in-game chat posts AS the player (name + skin head) via the
+  # webhook instead of a bot embed. Blank = use the bot embed in chat-channel-id.
+  chat-webhook-url: ""
+  # Embed accent colours (hex, "#RRGGBB"). Blank = built-in defaults.
+  embed-colors:
+    chat: ""
+    join: ""
+    quit: ""
+    death: ""
+    security: ""
+
+  # Plain-text replies the bot DMs back (NOT MiniMessage). {password} is filled on registration.
+  messages:
+    invalid-code: "That code is invalid or has expired. Run /register in-game for a new one."
+    registered: "You're registered! Your password is: {password}\nLog in in-game with /login <password>. Change it anytime by DMing me: changepassword <new>"
+    already-linked: "This Discord account is already linked to a different player."
+    already-registered: "That account is already registered. Log in in-game with /login <password>."
+    # DM 'changepassword <new>' to rotate your password.
+    change-usage: "Usage: changepassword <newPassword>"
+    change-success: "Your password has been changed. Log in in-game with /login <password>."
+    change-no-account: "You don't have a linked account yet. Register in-game with /register first."
+    password-policy: "Password must be at least 7 characters and include a number, a symbol, and a capital letter."
+    # DM 'forgotpassword' (or run /forgotpassword in-game) to have a new password issued.
+    reset: "Your password has been reset to: {password}\nLog in in-game with /login <password>."
+    code-throttled: "Too many invalid codes. Please wait a bit, then run /register in-game for a fresh code."
+    # Sent when a /link code succeeds.
+    linked: "Your Discord is now linked to your Minecraft account."
+    # Sent when a role-gated /register is refused (missing the required Discord role).
+    require-role: "You don't have the required Discord role to register on this server."
+
+# ---------------------------------------------------------------------
+#  Homes
+# ---------------------------------------------------------------------
+homes:
+  # Max homes when a player has neither tricore.home.limit.<n> nor
+  # tricore.home.unlimited. Per-rank limits: grant tricore.home.limit.<number>
+  # (highest number wins).
+  default-max-homes: 3
+
+# ---------------------------------------------------------------------
+#  TPA (teleport requests)
+# ---------------------------------------------------------------------
+tpa:
+  # How long a request stays valid. 0 = never expires.
+  request-timeout-seconds: 60
+  # Cooldown between sending requests. 0 = none.
+  request-cooldown-seconds: 5
+  # Allow requests/teleports between different worlds.
+  allow-cross-world: true
+
+# ---------------------------------------------------------------------
+#  Player-to-player trading (/trade). A dupe-safe, confirm-both trade window, optionally restricted to a
+#  WorldGuard region (e.g. a safe-zone "spawn" market). Leaving the region, disconnecting, dying, or
+#  teleporting all cancel the trade and return everyone's items.
+# ---------------------------------------------------------------------
+trade:
+  # How long a trade request stays valid. 0 = never expires.
+  request-timeout-seconds: 60
+  # Cooldown between sending trade requests. 0 = none.
+  request-cooldown-seconds: 5
+  region:
+    # Restrict trading to a WorldGuard region? false = /trade works globally (anywhere, cross-world) —
+    # this is the default. true = both traders must stand in the region named below (e.g. a safe spawn).
+    require: false
+    # The WorldGuard region id both players must stand in when require is true (case-insensitive).
+    id: spawn
+    # If WorldGuard is missing/broken: false = block trades (fail-closed, safest); true = allow anywhere.
+    allow-if-wg-missing: false
+
+# ---------------------------------------------------------------------
+#  Shared teleport behaviour (used by /home and accepted /tpa)
+# ---------------------------------------------------------------------
+teleport:
+  # Warm-up (stand-still delay) before /home, /spawn, and an accepted /tpa complete. Moving a full
+  # block cancels it (cancel-on-move). Bypass with tricore.teleport.bypass.warmup.
+  warmup-seconds: 5
+  cancel-on-move: true          # walking a full block cancels the warm-up
+  cancel-on-damage: true
+  # Cooldown between teleports. Bypass: tricore.teleport.bypass.cooldown
+  cooldown-seconds: 20
+  play-sound: true
+  # Adventure sound key (namespace defaults to minecraft).
+  sound: "entity.enderman.teleport"
+
+# ---------------------------------------------------------------------
+#  Random teleport (/rtp)
+# ---------------------------------------------------------------------
+rtp:
+  # World to teleport within. Blank = the player's current world.
+  world: ""
+  # Land somewhere in this ring (blocks) around the centre below. min avoids landing on spawn.
+  min-radius: 200
+  max-radius: 5000
+  center-x: 0
+  center-z: 0
+  # How many random columns to try (each loads a chunk) before giving up.
+  max-attempts: 40
+
+# ---------------------------------------------------------------------
+#  Chat tags & colors
+# ---------------------------------------------------------------------
+chat:
+  # Master switch for TriCore chat formatting. If false, chat is left untouched.
+  enabled: true
+  # MiniMessage layout. Placeholders: <tag> <faction> <name> <message>. <faction> is the player's
+  # coloured [TAG]; <name> is coloured with their chosen colour; <message> is inserted literally.
+  format: "<tag><faction><name> <dark_gray>»</dark_gray> <message>"
+  # Name colour used when a player hasn't chosen one (a MiniMessage colour name or #hex).
+  default-color: "gray"
+  # When true, /chatcolor accepts ANY colour name or #hex (no allowlist / per-colour permission).
+  free-color: false
+  # Tab-list (player list) name format. Placeholders: <tag> <faction> <name>.
+  tab-format: "<tag><faction><name>"
+  # Selectable tags. A player may pick a tag they have permission tricore.chat.tag.<id> for; ops can
+  # assign any tag to anyone with /chattag <player> <tag>. 'display' is full MiniMessage, so it supports
+  # gradients (<gradient:#a:#b>...</gradient>), rainbow (<rainbow>...</rainbow>), hex colours (<#ff00aa>),
+  # bold/italic, etc. (Gradients render in-game only; the Discord relay shows the tag as plain text.)
+  tags:
+    owner:
+      display: "<gradient:#ff5555:#ffaa00>[Owner]</gradient> "
+    admin:
+      display: "<gold>[Admin]</gold> "
+    mod:
+      display: "<green>[Mod]</green> "
+    vip:
+      display: "<aqua>[VIP]</aqua> "
+  # Selectable name colours. A player may use <name> if they have permission tricore.chat.color.<name>.
+  colors:
+    - red
+    - gold
+    - yellow
+    - green
+    - aqua
+    - blue
+    - light_purple
+    - white
+    - gray
+
+# ---------------------------------------------------------------------
+#  Factions (identity + relations — players create factions with a 1-6 char tag + colour)
+# ---------------------------------------------------------------------
+# ---------------------------------------------------------------------
+#  Web management dashboard (LAN)
+#  A local web page (no external service) to see live stats and manage factions, players, and
+#  LuckPerms roles. SECURITY: this can moderate players and edit permissions — keep it on your LAN
+#  and off the public internet. The password is stored ONLY as a PBKDF2 hash (never plaintext);
+#  rotate it in-game with /tricore web password <new>.
+# ---------------------------------------------------------------------
+web:
+  enabled: false
+  # Keep administrative access local to the server.
+  bind-address: "127.0.0.1"
+  port: 8765
+  username: "admin"
+  # PBKDF2 hash of the login password (never plaintext). Rotate it in-game with /tricore web password <new>.
+  password-hash: ""
+  # How long a login session stays valid (sliding).
+  session-minutes: 120
+
+# ---------------------------------------------------------------------
+#  Factions (identity + relations — players create factions with a 1-6 char tag + colour)
+# ---------------------------------------------------------------------
+factions:
+  # Max members per faction.
+  max-members: 20
+  # Rows (1-6) in the shared faction ender chest opened with /fechest or /faction echest.
+  echest-rows: 3
+  # MiniMessage layout for faction chat (/fc, /f chat|c). Placeholders: <faction> <name> <message>.
+  # <faction> is the player's coloured [TAG]; <name> and <message> are inserted literally (injection-safe).
+  chat-format: "<gray>[<green>FC</green>] <faction><name> <dark_gray>»</dark_gray> <message></gray>"
+  # When true, a faction leader may pick ANY colour (name or #hex) for their tag. When false, only the
+  # colours listed below are allowed.
+  free-color: true
+  colors:
+    - red
+    - gold
+    - yellow
+    - green
+    - aqua
+    - blue
+    - light_purple
+    - white
+  # How many entries /f history and /tricore faction history show by default.
+  history-size: 10
+  # ---- Event-based wars ----
+  # Wars are mutually-declared, scored events. They are ONLY a scoreboard overlay: they never change block
+  # protection, PvP rules, or grief guards, so the town, Monument, roads and community builds stay safe.
+  war:
+    # Minutes of prep after both sides agree, before objectives start counting (0 = start immediately).
+    prep-minutes: 1440
+    # Minutes the active phase lasts before it ends on time (higher score wins).
+    active-minutes: 1440
+    # First faction to this score wins early (0 = time-only, no early win).
+    target-score: 50
+    # Default objective when none is given: KILLS, CONTROL, RELIC, or SIEGE.
+    # KILLS is auto-scored; CONTROL/RELIC/SIEGE are structural (scored by admins/events).
+    default-objective: KILLS
+
+# ---------------------------------------------------------------------
+#  Tab list (player-list header/footer + tagged, coloured names)
+# ---------------------------------------------------------------------
+tab:
+  enabled: true
+  # How often (seconds) tab names refresh, so tag/colour changes show up.
+  refresh-seconds: 5
+  # MiniMessage lines shown above / below the player list. Empty list = none.
+  header:
+    - "<gradient:#00c6ff:#0072ff><bold>TriCore Network</bold></gradient>"
+    - ""
+  footer:
+    - ""
+    - "<gray>play.example.com"
+
+# ---------------------------------------------------------------------
+#  AFK (away-from-keyboard status)
+# ---------------------------------------------------------------------
+afk:
+  enabled: true
+  # Seconds of inactivity before a player is auto-marked AFK. 0 = never auto-AFK.
+  auto-afk-seconds: 300
+  # Seconds of inactivity before an idle player is kicked. 0 = never idle-kick.
+  idle-kick-seconds: 0
+  # How often (seconds) the inactivity scan runs.
+  check-seconds: 5
+  # Broadcast a message to everyone when a player goes/returns AFK (vanished staff are never announced).
+  broadcast: true
+  # MiniMessage snippet appended to an AFK player's tab-list name.
+  tab-marker: " <gray>[AFK]</gray>"
+
+# ---------------------------------------------------------------------
+#  Vanish (staff hide from players)
+# ---------------------------------------------------------------------
+vanish:
+  # Show a fake "left/joined the game" message when toggling vanish (looks like a real leave).
+  fake-messages: true
+  night-vision: true
+  invulnerable: true
+  allow-flight: true
+  no-pickup: true
+  no-mob-target: true
+  # Gamemode to switch INTO on /vanish (restored to the previous one on unvanish).
+  # spectator | survival | creative | adventure, or "none"/"keep" to leave the gamemode unchanged.
+  gamemode: spectator
+
+# ---------------------------------------------------------------------
+#  X-ray alerts (notify staff when valuable blocks are mined)
+# ---------------------------------------------------------------------
+xray:
+  enabled: true
+  # Also mirror alerts to this Discord channel id (blank = in-game staff only).
+  discord-channel-id: ""
+  # Default detection window (seconds): alerting triggers when a player mines 'alert-every' of a block
+  # within this many seconds, then the window resets. 0 = no time limit (alert on every Nth, cumulative).
+  time-limit-seconds: 300
+  # Blocks to watch. 'alert-every' = how many mined trip an alert; 'time-limit-seconds' (optional)
+  # overrides the default window for that block. Add/remove any block id to control what triggers.
+  blocks:
+    diamond_ore:
+      alert-every: 5
+      time-limit-seconds: 300
+    deepslate_diamond_ore:
+      alert-every: 5
+      time-limit-seconds: 300
+    ancient_debris:
+      alert-every: 3
+      time-limit-seconds: 600
+    emerald_ore:
+      alert-every: 8
+    deepslate_emerald_ore:
+      alert-every: 8
+
+# ---------------------------------------------------------------------
+#  Ban hammer (announce EssentialsX / vanilla bans in-game + Discord)
+# ---------------------------------------------------------------------
+ban-announce:
+  # Master toggle for the in-game announcement + sound. Discord ban LOG channels are configured under
+  # discord.player-ban-channel-id / discord.ip-ban-channel-id and work independently of this toggle.
+  enabled: true
+  # Broadcast the ban.hammer message to everyone in-game when a player is banned.
+  broadcast: true
+  # Relay that same line into the Discord chat-link channel (discord.chat-channel-id).
+  to-discord-chat: true
+  # Play a sound to everyone online when the ban lands.
+  play-sound: true
+  sound: "entity.lightning_bolt.thunder"
+
+# ---------------------------------------------------------------------
+#  Watchdog — automated anti-cheat (Hypixel-style)
+#  Watches for behaviour that isn't possible in vanilla survival and escalates automatically:
+#  staff ALERT -> KICK -> BAN. Every detection adds one "violation level" (VL) to that check for
+#  that player; VL decays over time, so only sustained, repeated cheating ever reaches a punishment.
+#  Legitimate movement (creative/flight, elytra, riptide, vehicles, levitation, ice, water,
+#  climbables), server lag, and the moment after a teleport/knockback are all exempted to avoid
+#  false positives. Staff with tricore.watchdog.bypass are never checked; tricore.watchdog.alert
+#  receives the in-game flags. Inspect live with /watchdog (status | check <player> | reload).
+# ---------------------------------------------------------------------
+watchdog:
+  enabled: true
+
+  # MASTER SAFETY SWITCH for automatic BANS. Left OFF by default so a mis-tuned check can never ban a
+  # legitimate player before you've watched Watchdog run: while off, checks still ALERT staff and KICK
+  # blatant cheaters, but never ban. Set true once you're happy with how it behaves.
+  enable-auto-ban: false
+  # Command run as CONSOLE to ban a cheater when a check reaches its ban-vl (and enable-auto-ban is on).
+  # {player} and {check} are substituted. Swap in any ban plugin you like (e.g. an EssentialsX tempban).
+  ban-command: "ban {player} Unfair advantage detected (Watchdog: {check})"
+
+  # Broadcast to everyone in-game when Watchdog removes (kicks/bans) a cheater.
+  broadcast-removals: true
+  # Also mirror flags + removals to this Discord channel id (blank = in-game staff only).
+  discord-channel-id: ""
+
+  # Skip the movement checks (fly/speed) while the server TPS is below this — lag causes rubber-banding
+  # that would otherwise look like cheating.
+  min-tps: 18.0
+  # After a teleport, join, respawn, or knockback/velocity change, pause movement checks this many ms.
+  grace-millis: 1500
+
+  # Extra grace after a genuine self-launch, so the leap/arc it produces is never mistaken for a fly/speed
+  # hack. Armed ONLY by two real launch events (never merely by holding an item, so it can't be used to mask
+  # a hack): a MACE Wind-Burst SMASH (a falling hit with a Wind-Burst mace re-launches you upward), and a
+  # riptide (TRIDENT, or any custom riptide item you list). `items` gates which materials qualify. Set
+  # enabled: false to turn this off.
+  launch-grace:
+    enabled: true
+    millis: 4000
+    items:
+      - MACE
+      - TRIDENT
+
+  # How fast violation levels fade: remove 'amount' VL every 'every-seconds' seconds (per check).
+  vl-decay:
+    amount: 1
+    every-seconds: 20
+
+  # Each check fires an ALERT at alert-vl, a KICK at kick-vl, and a BAN at ban-vl (bans also require
+  # enable-auto-ban: true). Set any threshold to 0 to disable that tier — e.g. kick-vl: 0 makes a check
+  # alert-only ("observe mode"). Set enabled: false to turn a check off entirely.
+  checks:
+    # ---- Combat ----
+    reach:
+      enabled: true
+      # Max melee distance (blocks) to the nearest point of a target's hitbox. Survival reach is ~3.0.
+      max-distance: 4.2
+      alert-vl: 4
+      kick-vl: 12
+      ban-vl: 30
+    killaura:
+      enabled: true
+      # Flag a hit landing more than this many degrees away from where the attacker is looking.
+      max-angle: 85.0
+      # Flag hitting two DIFFERENT entities within this many milliseconds — kill-aura hits the whole
+      # area within a single tick (~50ms), which a human clicking one target at a time cannot. Kept
+      # tight so fighting a swarm of mobs never trips it. Raise it only if you see false positives.
+      multi-target-millis: 50
+      alert-vl: 5
+      kick-vl: 15
+      ban-vl: 35
+    autoclick:
+      enabled: true
+      # Sustained clicks-per-second above this is inhuman (top legit players reach ~16). Only counts
+      # air-swings and actual entity hits — normal fast MINING never counts toward this. Kept high so
+      # fast legitimate clickers aren't punished; raise it further if needed, or set enabled: false.
+      max-cps: 22
+      alert-vl: 6
+      kick-vl: 20
+      ban-vl: 45
+    # ---- Movement (more prone to edge cases; tuned conservatively — disable if they bother you) ----
+    fly:
+      enabled: true
+      # Flag hovering/ascending while unsupported (no ground within ~2 blocks) for longer than this (ms)
+      # with no legit cause. A normal jump lands well before this.
+      airborne-millis: 2500
+      alert-vl: 4
+      kick-vl: 12
+      ban-vl: 30
+    speed:
+      enabled: true
+      # Max sustained horizontal blocks/second on foot. Sprint-jumping peaks ~9; the Speed potion and
+      # ice/water automatically raise or exempt this. Generous headroom to avoid false positives.
+      max-blocks-per-second: 13.0
+      alert-vl: 5
+      kick-vl: 18
+      ban-vl: 40
+    # ---- World ----
+    nuker:
+      enabled: true
+      # Breaking more than this many blocks that normally TAKE TIME to mine, in a single server tick, is a nuker.
+      max-blocks-per-tick: 4
+      # Near-instant/soft blocks (snow layers, foliage, crops, torches…) legitimately break several per tick when
+      # you sweep through them, so blocks softer than this hardness DON'T count toward nuker. Stone=1.5, ore=3,
+      # logs=2, snow layer=0.1, leaves=0.2, grass/crops=0. Lower it toward 0 to make the check stricter.
+      min-hardness: 0.5
+      alert-vl: 3
+      kick-vl: 8
+      ban-vl: 20
+
+  # Periodically announce how many cheaters Watchdog has removed recently (Hypixel-style).
+  stats-broadcast:
+    enabled: true
+    interval-minutes: 60
+    window-hours: 24
+
+# ---------------------------------------------------------------------
+#  Vein Miner (custom enchantment — the tricore:vein_miner enchantment, applied only to pickaxes)
+#  TriCore auto-installs the required datapack to <world>/datapacks/tricore_veinminer on start; a server
+#  restart (or /minecraft:reload) registers the enchantment. Apply it with the /tricore admin GUI
+#  (VeinMiner -> Give enchanted pickaxe) or /enchant <player> tricore:vein_miner 1.
+#  Breaking a block with a VeinMiner pickaxe: an ORE breaks the whole connected vein; anything else
+#  breaks a square area (hammer/excavator style) around it. Extra blocks drop, cost durability, and
+#  respect region protection exactly like a normal mine, and never trip the Watchdog/X-ray checks.
+# ---------------------------------------------------------------------
+veinminer:
+  enabled: true
+  # Vein-mine the whole connected vein of an ore (any *_ORE block + ancient debris).
+  vein:
+    enabled: true
+    # Safety cap on how many blocks a single vein-mine may break.
+    max-blocks: 128
+  # Square area break for non-ore blocks, aligned to the mined face. size 3 = 3x3, 5 = 5x5, 1 = off.
+  area:
+    enabled: true
+    size: 3
+  # Only break blocks a pickaxe is the correct tool for (won't tear dirt/wood with a pickaxe).
+  tool-appropriate-only: true
+  # Require the player to be sneaking for vein miner to activate.
+  require-sneak: false
+  # Never trigger while in creative mode.
+  ignore-creative: true
+  # Let players SHIFT + RIGHT-CLICK a VeinMiner pickaxe to toggle it on/off for themselves. The choice is
+  # saved per player (survives relogs). Set false to remove the toggle (the enchant is then always active).
+  allow-toggle: true
+  # How players obtain the enchantment naturally (as an enchanted book):
+  #  loot - a VeinMiner book can roll into freshly generated (unlooted) chest loot. Already-looted
+  #         chests are never touched; only the first roll of a container's loot table can grant it.
+  loot:
+    enabled: true
+    # Chance (0.0-1.0) per eligible chest that a VeinMiner book is added to its loot.
+    chance: 0.08
+    # Only inject into Overworld chests (leave true so Nether/End loot is untouched).
+    overworld-only: true
+  #  enchanting-table - enchanting a pickaxe at a table has this chance to also grant VeinMiner.
+  enchanting-table:
+    enabled: true
+    # Chance (0.0-1.0) per pickaxe enchant that VeinMiner is added on top of the rolled enchantments.
+    chance: 0.05
+  #  villager - LIBRARIAN villagers can offer a VeinMiner enchanted book. When a librarian would gain a normal
+  #             enchanted-book trade (on assignment/level-up), it has this chance to be a VeinMiner book instead,
+  #             costing emeralds + a book like a vanilla enchanted-book trade.
+  villager:
+    enabled: true
+    # Chance (0.0-1.0) that a librarian's enchanted-book trade is a VeinMiner book.
+    chance: 0.20
+    # Emerald cost range for the VeinMiner book trade (a random value in [min, max] is chosen per trade).
+    min-emeralds: 20
+    max-emeralds: 40
+    # How many times the trade can be used before it locks (like a vanilla book trade).
+    max-uses: 3
+
+# Health indicator — shows a target's health when a player hits it (Java + Bedrock via Geyser).
+health-indicator:
+  enabled: true
+  action-bar: true          # show the target's health in the attacker's action bar
+  overhead: true            # briefly show a heart nameplate above struck mobs
+  overhead-seconds: 5       # how long the overhead nameplate lingers before restoring
+  include-players: true     # also show indicators when the target is a player
+
+# ---------------------------------------------------------------------
+#  Nametag — styles the OVERHEAD player nameplate (the floating name above the head).
+#   * color-like-tab: put each player in a personal scoreboard team whose prefix (chat tag + faction) and name
+#     colour mirror their tab-list styling, so the overhead name matches the tab list.
+#   * show-hearts: a vanilla belowName scoreboard objective (health criterion) that shows each player's health as
+#     "<hp> ❤" under their name (auto-updating; 0-20 scale, matching the health-indicator action bar).
+#  Uses the server's main scoreboard. Toggle the whole feature with modules.nametag.
+# ---------------------------------------------------------------------
+nametag:
+  enabled: true
+  color-like-tab: true      # overhead name coloured/prefixed like the tab list
+  show-hearts: true         # show "<hp> ❤" under each player's name
+  refresh-seconds: 5        # how often the overhead tag/colour is refreshed (picks up /chattag, /chatcolor changes)
+
+# ---------------------------------------------------------------------
+#  Graves — on death (or a combat-log), a player's items + XP become a grave block with a floating hologram.
+#  Right-click the grave to open it (drag items out); sneak-right-click to auto-loot; break it to drop everything.
+#  The stored XP is returned when the grave is emptied. Toggle the whole system with modules.graves.
+# ---------------------------------------------------------------------
+graves:
+  enabled: true
+  block: PLAYER_HEAD          # the grave block (PLAYER_HEAD shows the owner's skin; CHEST also works)
+  xp-percent: 1.0             # fraction of the victim's XP stored in the grave (1.0 = all, 0.0 = none)
+  timeout-seconds: 10800      # grave lifetime before it expires (3h; -1 = never expires)
+  drop-on-timeout: true       # on expiry, drop the items + XP on the ground (false = delete them)
+  max-per-player: 6           # beyond this many graves, the player's OLDEST is expired (its items drop); 0 = unlimited
+  explosion-protect: true     # grave blocks are immune to TNT/creeper explosions (never lose items to a blast)
+  protection:
+    enabled: true             # only the owner (or tricore.graves.bypass) can loot during the window below
+    seconds: 900              # owner-only for 15 minutes, then ANYONE can loot it (0 or -1 = permanently owner-only)
+
+# ---------------------------------------------------------------------
+#  Combat tagging — a PvP hit "tags" both players for combat.tag-seconds. While tagged a player cannot walk or
+#  teleport into a WorldGuard PvP-deny region (a safe zone) or run escape commands, and logging out counts as a
+#  death (their gear + XP go into a grave, or drop if modules.graves is off). Toggle with modules.combat-log.
+#  Safe-zone detection needs WorldGuard with the region's `pvp` flag set to deny; without WorldGuard that check
+#  simply does nothing (tagging, command-block and combat-log death still work).
+# ---------------------------------------------------------------------
+combat:
+  enabled: true
+  tag-seconds: 15             # how long a PvP hit keeps you in combat
+  block-safezone-entry: true  # while tagged, block walking/teleporting into a WorldGuard pvp:deny region
+  log-death: true             # logging out while tagged drops everything into a grave (a combat-log death)
+  broadcast: true             # announce combat-log deaths to the server
+  blocked-commands:           # commands that can't be run while in combat (escape prevention)
+    - home
+    - sethome
+    - spawn
+    - tpa
+    - tpahere
+    - tpaccept
+    - warp
+    - rtp
+    - back
+
+# ---------------------------------------------------------------------
+#  PickMeUp — sneak + right-click an entity (empty main hand) to carry it on your head. Release sneak to walk with
+#  it; sneak again and HOLD to charge a throw (power bar in the action bar), or tap sneak to set it down gently.
+#  Right-clicking the carried entity while winding up also sets it down. Players can /pickmeup toggle to stop
+#  others picking THEM up. Toggle the whole feature with modules.pickmeup.
+# ---------------------------------------------------------------------
+pickmeup:
+  enabled: true
+  throw-force: 2.0            # velocity multiplier at full charge (blocks/tick along your look direction)
+  allow-stacking: false      # allow picking up an entity that is already carrying something
+  allow-players: true        # pick up other players (they can opt out with /pickmeup toggle)
+  allow-peaceful-mobs: true  # any peaceful/neutral mob (pigs, foxes, villagers, etc.)
+  allow-hostile-mobs: false  # any hostile mob (zombies, skeletons, etc.)
+  require-permission: false  # gate pickups behind tricore.pickmeup.pickup.<entity_type>
+  allowed-mobs: []           # extra entity types always allowed (e.g. OAK_BOAT, MINECART) — on top of the categories
+  blacklisted-mobs:          # never pickable
+    - ENDER_DRAGON
+    - WITHER
+    - WARDEN
+  worlds:
+    restrict: false          # master switch; false = allowed in every world
+    blacklist: false         # false = 'list' is a whitelist; true = 'list' is a blacklist
+    list: []
+
+# ---------------------------------------------------------------------------------------------------------------
+# Crowns — a head-equippable cosmetic helmet crafted from various materials. The material is purely visual; every
+# crown grants the same armor bonus. The custom look (held + worn) needs the TriCore resource pack (Java) and, for
+# Bedrock players, the bundled Geyser mapping + Bedrock pack. Without a pack a crown still works and gives armor,
+# it just looks like a plain item. Roster (gold, diamond, netherite, emerald, amethyst, copper) is built in.
+crowns:
+  enabled: true
+  armor: 2.5               # armor points added while the crown is worn (a diamond helmet is 3)
+  toughness: 1.0           # armor toughness added while worn
+  use-item-models: true    # set false ONLY if no resource pack is installed (avoids the missing-texture look)
+  # Default crafting shape (max 3 rows x 3). 'M' = the crown's own material. This shape makes a crown:
+  #   M . M   (two points)
+  #   M M M   (band)   -> 5 of the material. Recipes auto-appear in players' recipe books.
+  recipe-shape:
+    - "M M"
+    - "MMM"
+  # Per-crown recipe overrides (all optional). Change 'ingredient' to retune what 'M' is, or give a crown its own
+  # 'shape' and extra 'ingredients'. Example — a diamond crown as a gold band with diamond points:
+  #   diamond: { shape: ["D D", "MMM"], ingredient: GOLD_INGOT, ingredients: { D: DIAMOND } }
+  materials:
+    gold:      { ingredient: GOLD_INGOT }
+    diamond:   { ingredient: DIAMOND }
+    netherite: { ingredient: NETHERITE_INGOT }
+    emerald:   { ingredient: EMERALD }
+    amethyst:  { ingredient: AMETHYST_SHARD }
+    copper:    { ingredient: COPPER_INGOT }
+
+# ---------------------------------------------------------------------------------------------------------------
+# Dungeons + RPG (Season 2, in development — enable with modules.dungeon: true above). Only active when that
+# toggle is on. Every key here is also read with a hardcoded code default, so the system works even before this
+# section is written to an existing config.
+dungeon:
+  # Apply the custom tricore:<id> item models to spawned canon items. Leave FALSE until the Dungeons resource
+  # pack is installed — with it off, items keep their base-material texture (no purple/black missing-model look)
+  # while their identity (id/ability/class) is still carried by PDC. Re-read on /tricore reload.
+  use-item-models: false
+  # The dedicated void world the engine builds and runs instances in (auto-created on enable; never a real world).
+  world: dungeon
+  paste:
+    blocks-per-tick: 4000    # per-tick block budget for room paste/clear (validated in the Phase-0 perf test)
+    preload-chunks: true     # async-preload chunks before pasting so no fill stalls on chunk load
+  # --- P3 instance engine (roadmap Phase 3): the void world runs isolated instances on a fixed slot grid. ---
+  slot:
+    spacing: 1024      # pitch between slot origins (blocks); ≫ size so every instance sits in a wide void moat
+    size: 512          # reserved footprint per slot (blocks); the built arena is a small box inside this
+    grid-width: 8      # slots per axis (8×8 = 64 spatial slots)
+  max-concurrent: 16          # hard cap on simultaneous live instances (≤ grid-width²)
+  max-lifetime-minutes: 40    # the central ticker force-fails a run left open longer than this (anti-stuck)
+  reconcile-on-boot: true     # on start, air-fill orphaned arenas + purge instance-tagged mobs (crash recovery)
+  # --- P4 party (ephemeral in-RAM invite/accept/ready) ---
+  party:
+    max-size: 5
+    invite-expiry-seconds: 60
+    invite-cooldown-seconds: 15
+    require-ready: true            # a >1 party must all /dparty ready before the leader can start a run
+    leader-transfer-on-quit: true
+  # --- P4 lockdown (anti-escape while inside a run) ---
+  lockdown:
+    # Commands a player inside a running dungeon may NOT use (aliases are resolved too, so /wild→rtp is caught).
+    # /dungeon (incl. `leave`) and /dparty are always allowed. tricore.dungeon.bypass exempts staff.
+    escape-commands: [home, homes, sethome, warp, warps, spawn, hub, lobby, world, tpa, tpahere, tpaccept, tpyes, tpno, tpdeny, tpcancel, back, rtp, wild, tp, tphere, teleport, top]
+  # --- P4/P5 death core (shared party lives + downed/revive; keep-inventory ON; fully wired in P5) ---
+  death:
+    keep-inventory: true
+    lives: { normal: 5, veteran: 4, nightmare: 3, torment: 2, mythic: 1 }
+    downed-timer-seconds: 9         # solo/straggler recovery-timer auto-revive window
+    revive-channel-seconds: 4       # ally/Healer revive channel length
+    revive-health-percent: 50       # HP restored on revive
+    revive-invuln-seconds: 3        # brief immunity after a revive (anti instant re-down)
+    room-clear-revive: true         # clearing a combat room auto-revives the downed
+  # --- Reward chest: one floating chest spawns at the boss kill; each finisher right-clicks it for THEIR own
+  #     randomized loot (materials + the RNG-meter roll). Chest tier follows difficulty (gold→diamond→netherite→
+  #     bedrock→crystal). Unclaimed loot is auto-delivered when the run tears down (a guaranteed drop is never lost).
+  reward:
+    claim-seconds: 60    # how long the run stays open after the boss dies so players can open + loot the chest
+    chest-scale: 1.4     # visual scale of the floating chest ItemDisplay
+    float-height: 1.2    # blocks above the boss death spot the chest floats
+    # R8: how many individualized loot ROLLS each finisher's chest holds, per difficulty (int, or "min-max").
+    # Defaults (also hard-coded) already give 6 / 7-8 / 8-9 / 10-11 / 12. Requires the dungeon.difficulty parent below.
+    rolls:
+      normal: 6
+      veteran: "7-8"
+      nightmare: "8-9"
+      torment: "10-11"
+      mythic: 12
+  # R8 weighted loot-table QUALITY mix (NOT RNG-meter chances — the meter math is untouched). Each category's weight
+  # is interpolated between its Normal (low) and Mythic (high) endpoint by difficulty; some are difficulty-gated in code.
+  loot:
+    weights:
+      # Vanilla Minecraft resources — the DOMINANT category so ordinary runs feel like Minecraft loot first (themed
+      # per dungeon: crypt bones/coal/iron, mines ores, bastion gold/quartz/magma, sculk echo/amethyst, vault end mats).
+      # Weight decays Normal→Mythic so prestige grows, but vanilla stays the largest category at every tier
+      # (~69% of rolls at Normal → ~45% at Mythic). Prestige (tomes/runes/stones/uniques) is the exciting minority.
+      vanilla:         { low: 260, high: 120 }
+      common:          { low: 60,  high: 28 }
+      elite:           { low: 26,  high: 24 }
+      prog-forged:     { low: 8,   high: 10 }
+      prog-tempered:   { low: 0,   high: 12 }   # nightmare+
+      prog-masterwork: { low: 0,   high: 14 }   # torment+
+      boss-material:   { low: 4,   high: 10 }
+      tome:            { low: 4,   high: 12 }
+      enchant-upgrade: { low: 3,   high: 10 }
+      key-utility:     { low: 8,   high: 6 }
+      stone:           { low: 6,   high: 12 }
+      rune:            { low: 1,   high: 4 }     # rarer than stones; each dungeon favors its thematic rune family
+      boss-unique:     { low: 0.2, high: 1.5 }   # nightmare+; primarily an RNG-meter target
+  # Authored-NBT rooms. PRODUCTION default 'authored': dungeons use the hand-authored NBT rooms only (the shared
+  # universal set + each family's boss arena). A family whose required boss arena or shared room set is missing/corrupt
+  # is NOT READY and its run is REFUSED — the engine NEVER silently substitutes greybox placeholder boxes in production.
+  #   authored  (default) = authored rooms only; not-ready family or un-routable layout FAILS the run.
+  #   auto      (DEV)     = authored-if-ready, else fall back to greybox (the old permissive behaviour).
+  #   greybox   (DEV)     = force procedural greybox everywhere (ignore authored rooms).
+  rooms:
+    mode: authored
+    # Authored-NBT discovery. By default the loader auto-finds the export dir by trying every loaded world's folder,
+    # the world container + world name, and the CWD — in both <world>/generated/tricore/structure (singular, how the
+    # owner exports) and .../structures (plural). These are escape hatches if auto-discovery ever fails:
+    #   source-world: the world whose generated/tricore/structure holds the NBTs (blank = try all loaded worlds).
+    #   source-dir:   an ABSOLUTE path straight to the export folder (e.g. C:/vanillamcdev/world/generated/tricore/structure).
+    source-world: ""
+    source-dir: ""
+  # Difficulty tiers — per-tier enemy HP/damage multipliers (the mob-scaling envelope). These ARE the shipped code
+  # defaults; edit any value to retune. Party scaling (below) multiplies HP further, AFTER difficulty. Every dial is
+  # optional — absent keys fall back to these same defaults. (This parent must exist for the reward.rolls overrides.)
+  difficulty:
+    normal:    { hp-mult: 1.00, damage-mult: 1.00 }
+    veteran:   { hp-mult: 1.25, damage-mult: 1.15 }
+    nightmare: { hp-mult: 1.55, damage-mult: 1.30 }
+    torment:   { hp-mult: 1.90, damage-mult: 1.50 }
+    mythic:    { hp-mult: 2.30, damage-mult: 1.70 }
+  # Party-size HP scaling for trash/elite/miniboss, applied AFTER the difficulty HP multiplier (never to damage — more
+  # players make enemies tankier + encounters slightly larger, not one-shot-deadlier). The BOSS uses its own
+  # per-participant curve and is NOT scaled here. Sizes above 5 clamp to the size-5 value.
+  party-scaling:
+    1: 1.00
+    2: 1.35
+    3: 1.70
+    4: 2.05
+    5: 2.40
+  # Encounter population: a hard per-room cap, plus a modest per-party-size extra-mob count bonus (added to the base
+  # encounter size; NORMAL combat rooms field ~7, up to this cap on the largest parties/difficulties).
+  encounter:
+    max-per-room: 12
+    count-bonus:
+      2: 1
+      3: 2
+      4: 2
+      5: 3
+  # --- P6 RNG Meter (bad-luck protection; per-player progression in data/dungeon-rng.yml, never tradeable) ---
+  rng-meter:
+    enabled: true
+    chance-exponent: 2.0   # convex ramp: chance = base + (ceiling-base)*x^exponent
+    # Category base/ceiling chances + per-difficulty progress are LOCKED in code (canon rng-meter.md §5):
+    #   progression 8/25%, boss-material 5/18%, upgrade-tome 6/20%, enchant-upgrade 4/14%, boss-unique 3/12%,
+    #   cosmetic 2/8%. Reaching 100% GUARANTEES the selected target; obtaining it (drop or guarantee) resets only
+    #   that meter. Eligible targets per dungeon are code-derived (featured template + boss heart + signature tome
+    #   + boss unique + an enchant book). netherite_upgrade_template stays gated to the Phase-7 migration flag.
+  # RPG combat (R1 de-rarity + R2 tome dispatch): ability Tomes graft ONE ability onto the player's own vanilla
+  # gear; the dispatcher routes on the item's ability_id PDC (no custom weapon). Every value is read live with a
+  # hardcoded default, so it works even before this section is written to an existing config.
+  rpg:
+    # Tome abilities work in overworld PvE (vs mobs) by default (Lock #2). A tome'd item's BASE swing/shot is pure
+    # vanilla and works in PvP; the Tome's on-hit active / AoE / extra arrows are ALWAYS inert vs players. Set
+    # false to restrict all RPG ability effects to the dungeon world only.
+    overworld-pve: true
+    # Presentation (Phase 2.5): floating damage numbers on RPG hits (white; crit = gold ✧ for vanilla crit,
+    # critical arrow, or an ability hit). Item lore + ability sound/particle/cooldown/action-bar feedback are on.
+    damage-indicators: true
+    # Show a floating number for EVERY hit (any weapon, fist, projectile, or mob) — the default. Set false to scope
+    # numbers to RPG gear only (a TriCore-managed weapon / an ability projectile); a plain vanilla hit then stays silent.
+    damage-indicators-all-hits: true
+    damage-indicator-lifespan-ticks: 18   # how long each floating number lingers (~0.9s at 18)
+    # Tome application (survival path = the ANVIL: weapon in the left slot + physical Tome in the right → the same
+    # weapon with the Tome attached, at this XP level cost, like an enchanted book. The Smithing Table is reserved
+    # for material/tier upgrades. /tome apply|remove stay as admin/dev shortcuts.)
+    tome:
+      anvil-xp-cost: 10       # anvil level cost to apply a Tome (0 = free; keep < 40 so it's never "Too Expensive")
+    # Enhanced vanilla enchantments (R4): consumable Enchantment-Upgrade books raise ONE above-vanilla enchant level
+    # one step at a time at the ANVIL (weapon LEFT + the enchant_upgrade_* book RIGHT), tier-gated (canon
+    # enchantments.md §2/§3): Sharpness VI/VII, Power/Smite/Bane VI, Efficiency VI/VII, Unbreaking IV/V, Looting IV,
+    # Protection V. Real NBT (renders roman, applies in PvP); vanilla max_level is untouched so only this path reaches
+    # them; a grindstone can never strip an earned level. Table + gates are LOCKED in code (canon), only the XP cost is
+    # a dial here.
+    enchant:
+      anvil-xp-cost: 15       # anvil level cost to apply one Enchantment Upgrade (keep < 40 so it's never "Too Expensive")
+    # Weapon Styles (R2.7): fixed vanilla-attribute tradeoffs per style. A Style MULTIPLIES the weapon's own material
+    # base attack damage / attack speed and shifts reach, so a Diamond and a Netherite/Masterwork Greatsword share the
+    # identity while respecting progression (base → style → enchants → final). These are NOT RPG stats: no rarity, no
+    # affixes, no levelling. Reach TOTAL is clamped to the Watchdog ceiling (≤4.2 blocks) regardless of value here.
+    # Initial balance targets — tune freely; a change applies the next time a Style is (re)applied to a weapon (/wstyle,
+    # or an R3 tier upgrade's refresh). Bow styles have no melee attributes (their identity is draw/projectile feel).
+    style:
+      # Composed base attack damage (style × tier) is clamped to this so no combo breaches the spine §3 per-hit band.
+      max-attack-damage: 18.0
+      longsword:  { damage: 1.10, speed: 0.85, reach: 0.6 }   # reach weapon  (~3.6-block reach)
+      greatsword: { damage: 1.40, speed: 0.65, reach: 0.0 }   # heavy weapon  (hits hard, slow)
+      katana:     { damage: 0.90, speed: 1.25, reach: 0.0 }   # precision weapon (swift)
+      dagger:                                                  # light weapon (fast, ~2.5-block reach)
+        damage: 0.65
+        speed: 1.70
+        reach: -0.5
+        # Inherent Dagger mechanic (R3): a GENUINE melee hit landed from BEHIND deals ×multiplier the real damage
+        # (scales with material/tier/enchants — it multiplies the actual hit, not a stat). Deterministic + positional,
+        # NOT crit/RPG. Never applies to synthetic Tome/AoE damage. PvE by default (inert vs players, Lock #2).
+        backstab:
+          enabled: true
+          multiplier: 1.5
+          rear-dot: -0.35    # rear-arc width: −1.0 = only directly behind; −0.35 ≈ a ~139° rear arc
+          pvp: false         # set true to allow Backstab vs players too
+    # Post-Netherite tiers (R3): each tier MULTIPLIES the weapon's own base attack damage/speed, COMPOSING with the
+    # Weapon Style (base → style → tier → enchants → final) and recomputed on every Smithing tier upgrade (never baked
+    # stale). Applied at the SMITHING TABLE — tier template + the weapon + that tier's dungeon material, NO XP cost.
+    # Bonuses are modest by design (tiers add capability + identity, not raw-number inflation; final clamped by
+    # style.max-attack-damage). Netherite = the 1.0 baseline (a weapon with no tier stamp behaves as pure material).
+    # A tier ALSO improves the item's attached Tome — each Tome's Forged/Tempered/Masterwork improvement is designed
+    # INDIVIDUALLY (R4, canon tomes.md §5): e.g. Cleave = Forged −1s cd / Tempered +1 arc / Masterwork foes Slowed;
+    # Seismic = Forged +1 radius / Tempered −2s cd / Masterwork edge root. Those deltas live in the ability code
+    # (small, locked, in-band), not here — only the base attribute multipliers below are dials.
+    tier:
+      forged:     { damage: 1.06, speed: 1.00 }   # entry tier  (Bastion — mat_infernal_steel)
+      tempered:   { damage: 1.13, speed: 1.00 }   # mid tier    (Catacombs — mat_hollow_essence)
+      masterwork: { damage: 1.20, speed: 1.00 }   # top tier    (Vault — mat_astral_crystal)
+    # --- Tome abilities (keyed by ability_id; all capped at the spine §3 ≤18 per-hit ceiling) ---
+    # Each ability's SCALE/GEOMETRY is further shaped by the weapon's Weapon Style (R2.6): e.g. Groundbreaker is
+    # enormous on a Greatsword and incompatible with a Dagger; Sunder is fast on a Dagger, heavy on a Greatsword;
+    # Volley is rapid on a Shortbow and piercing on a Greatbow. Style changes geometry/feel/compat only — NEVER
+    # damage. These base numbers are the Standard-style values; the multipliers live in code (canon/weapon-styles.md).
+    sunder:                  # SWORD · RIGHT CLICK — single crushing strike + armour-break stagger (PvE-only)
+      damage: 16
+      range: 4.2
+      cooldown-ms: 6000
+    cleave:                  # SWORD (not Dagger) · RIGHT CLICK — travelling crescent sweep (PvE-only; sanctioned window)
+      damage: 8
+      radius: 4.0
+      arc-degrees: 120
+      cooldown-ms: 4000
+    groundslam:             # SWORD/AXE (not Dagger/Katana) · SNEAK RIGHT CLICK — slam + expanding shockwave (PvE-only)
+      damage: 6
+      radius: 4.5           # Standard radius; Greatsword scales this up toward the 8–10 block showcase shockwave
+      knockup: 0.6
+      windup-ticks: 8       # brief anticipation/telegraph before the slam lands
+      cooldown-ms: 12000
+    piercing_line:          # LONGSWORD-only · RIGHT CLICK — forward thrust piercing every foe on the line (PvE-only)
+      damage: 10
+      range: 8
+      width: 1.2
+      cooldown-ms: 6000
+    fan_of_knives:          # DAGGER-only · RIGHT CLICK — cone of spectral daggers, fast light hits (PvE-only)
+      damage: 5
+      radius: 6
+      arc-degrees: 70
+      knives: 5
+      cooldown-ms: 5000
+    iaijutsu:               # KATANA-only · RIGHT CLICK — windup then one decisive wide cut (PvE-only)
+      damage: 14
+      range: 5
+      arc-degrees: 100
+      windup-ticks: 7
+      cooldown-ms: 7000
+    volley:                 # BOW · FULL DRAW — spread extra arrows w/ tracers (PvE-only extras; base shot works in PvP)
+      arrow-damage: 6
+      extra-arrows: 2
+      spread-degrees: 12
+      arrow-speed: 2.8
+      cooldown-ms: 2000
+    shadowstep:             # DAGGER-only · RIGHT CLICK — blink behind the aimed mob to set up a Backstab (PvE home)
+      range: 6              # how far the aimed mob may be to blink behind it
+      behind-gap: 1.2       # how far behind the mob you land
+      blink: 5             # forward blink distance when there is no target (mobility/escape)
+      cooldown-ms: 7000
+    seismic:                # MACE · ON SMASH — a real falling smash erupts a staggering shockwave (PvE-only)
+      damage: 6
+      radius: 4.5
+      cooldown-ms: 10000
+    # ===================== R5 content expansion (new Tome abilities across all weapon families) =====================
+    # All PvE-only, per-hit ≤18, Style/tier composed like the R2.7–R4 abilities. Numbers are initial playtest values.
+    soul_cleave:            # SWORD (any style) · RIGHT CLICK — Gravekeeper signature: arc cleave + capped lifesteal
+      damage: 9
+      radius: 4.0
+      arc-degrees: 120
+      lifesteal-per-hit: 1.5   # healed to the wielder per foe struck
+      lifesteal-cap: 6.0       # max heal per swing (Masterwork clutch doubles this while low on HP)
+      cooldown-ms: 7000
+    blade_rush:             # SWORD (any style) · RIGHT CLICK — forward dash that strikes every foe rushed through
+      damage: 10
+      dash-power: 1.2
+      strike-radius: 3.0
+      cooldown-ms: 8000
+    scatterbolt:            # CROSSBOW · CROSSBOW SHOT — cone of extra bolts, point-blank scattergun (PvE-only extras)
+      arrow-damage: 5
+      extra-bolts: 4
+      spread-degrees: 22
+      arrow-speed: 3.0
+      cooldown-ms: 5000
+    siege_bolt:             # CROSSBOW · CROSSBOW SHOT — one heavy high-pierce anti-line/boss bolt (PvE-only extra)
+      arrow-damage: 14
+      pierce: 5
+      arrow-speed: 3.6
+      cooldown-ms: 7000
+    deadeye:                # BOW · FULL DRAW — one flat, laser-straight, heavily-piercing precision bolt (PvE-only)
+      arrow-damage: 12
+      pierce: 4
+      arrow-speed: 3.4
+      cooldown-ms: 6000
+    venom_shot:             # BOW · FULL DRAW — one venom arrow, stacking Poison DoT on the struck mob (PvE-only)
+      arrow-damage: 5
+      venom-ticks: 80       # Poison duration applied per hit (ticks); amp stacks up to 3 (engine cap)
+      cooldown-ms: 6000
+    venom_volley:           # BOW · FULL DRAW — Broodmother signature: a wide fan of venom arrows, AoE poison ult
+      arrow-damage: 6
+      extra-arrows: 4
+      spread-degrees: 18
+      venom-ticks: 80
+      cooldown-ms: 35000
+    skewer:                 # TRIDENT · SNEAK RIGHT CLICK — reach line thrust (normal right-click still throws)
+      damage: 10.0
+      range: 7.0
+      width: 1.3
+      cooldown-ms: 6000
+    tidal_surge:            # TRIDENT · SNEAK RIGHT CLICK — a WIDE wall of water that rolls forward, sweeping foes (PvE-only)
+      damage: 7.0             # per-hit, hard-clamped <=18
+      width: 7.0             # lateral span of the wave (blocks)
+      distance: 8.0          # how far forward the wave travels (blocks)
+      speed: 1.0             # blocks the wave advances per tick
+      knockback: 0.8         # foes are washed FORWARD (wave-travel direction) + a slight lift
+      cooldown-ms: 9000
+    bulwark:                # SHIELD · SNEAK RIGHT CLICK — guard stance: self Resistance+Absorption + threat/Slow pulse
+      duration-ticks: 100
+      resistance-amp: 1
+      absorption-hearts: 4
+      radius: 5.0
+      cooldown-ms: 12000
+    shield_bash:            # SHIELD · SNEAK RIGHT CLICK — shove + stun the facing mob (PvE-only)
+      damage: 5.0
+      range: 3.0
+      stun-ticks: 40
+      cooldown-ms: 9000
+    impaler:                # SPEAR · RIGHT CLICK — one long narrow thrust (Masterwork pierces the line)
+      damage: 14
+      range: 6
+      width: 0.9
+      cooldown-ms: 7000
+    whirl_glaive:           # SPEAR · SNEAK RIGHT CLICK — wide sweeping spin hitting all nearby foes
+      damage: 7
+      radius: 4.5
+      cooldown-ms: 8000
+    spearfall:              # SPEAR · RIGHT CLICK — forward+upward leap that slams for an AoE impact on landing
+      damage: 9
+      leap-power: 0.95
+      radius: 3.5
+      windup-ticks: 12
+      cooldown-ms: 9000
+    armor_shred:            # AXE · RIGHT CLICK — frontal chop that shreds mob armour (exposes to extra damage; PvE-only)
+      damage: 8
+      range: 3.5
+      arc-degrees: 90
+      armor-reduction: 8.0  # negative ARMOR attribute modifier applied to each struck mob (Tempered adds more)
+      duration-ticks: 120
+      cooldown-ms: 10000
+    whirlwind:              # AXE · SNEAK RIGHT CLICK — 360° spin cleave, pure damage no knock-up (PvE-only)
+      damage: 6
+      radius: 4.0
+      cooldown-ms: 8000
+    taunt:                  # MACE · ON SMASH — force nearby mobs to target you + shove (tank aggro; PvE-only)
+      radius: 6
+      knockback: 0.4
+      duration-ticks: 100
+      cooldown-ms: 12000
+    ember_ward:             # MACE · ON SMASH — Warlord signature: ember retaliation pulses + self Resistance (PvE-only)
+      pulse-damage: 3
+      radius: 4.5
+      pulses: 4
+      pulse-interval-ticks: 15
+      resistance-ticks: 80
+      cooldown-ms: 12000
+    # ===================== R5 BOSS UNIQUES (baked-ability trophy weapons — NON-tiered, PvE-only; give via /tricore item give) =====================
+    soul_harvest:           # bossunique_gravekeeper (NETHERITE_SWORD) · RIGHT CLICK — wide lifesteal cleave + low-HP execute
+      damage: 12
+      radius: 5.5
+      arc-degrees: 150
+      lifesteal-per-hit: 1.5
+      lifesteal-cap: 6
+      execute-threshold: 0.30   # foes at/below this fraction of max health are executed
+      execute-damage: 22        # ult-band finisher, hard-clamped <=24
+      cooldown-ms: 40000
+    homing_venom:           # bossunique_broodmother (BOW) · FULL DRAW — swarm of lightly-homing venom shards, stacking Poison
+      arrow-damage: 7
+      shards: 5
+      spread-degrees: 22
+      arrow-speed: 2.6
+      venom-ticks: 100
+      home-radius: 8.0
+      turn-rate: 0.35
+      home-ticks: 40
+      cooldown-ms: 45000
+    forge_ward:             # bossunique_emberwarden (SHIELD) · SNEAK RIGHT CLICK — strong stance + ember retaliation pulses
+      duration-ticks: 120
+      resistance-amp: 2
+      absorption-hearts: 6
+      radius: 5.0
+      pulse-damage: 4
+      pulses: 5
+      pulse-interval-ticks: 20
+      cooldown-ms: 30000
+    soul_guard:             # bossunique_summoning_ring · PASSIVE auto-maintained Soul Guards (Zombies; PvE-only; §8)
+      count: 3                    # guards auto-maintained while the Ring is carried (hard-capped at 3 in code)
+      health: 70.0                # each guard's max HP (70 = 35 hearts)
+      damage: 6.0                 # each guard's melee attack damage (Minecraft-scale)
+      respawn-delay-ms: 8000      # delay before a fallen guard's slot refills (per-owner gate; 8s; never instant)
+      defend-radius: 16.0         # how far from the owner a guard looks for a hostile mob (bounded query)
+      teleport-distance: 24.0     # farther/other-world → the guard leash-teleports back to the owner
+      follow-distance: 4.0        # when idle & farther than this, the guard paths back to the owner
+      follow-speed: 1.15          # pathfinder speed for the idle follow
+      upkeep-interval-ticks: 4    # single central maintain/follow/target ticker cadence
+      glow: true                  # cosmetic spectral glow outline
+
+    # ---- Phase 10 CASTER boss uniques (baked-ability trophy weapons — NON-tiered, PvE-only; give via /tricore item give) ----
+    echo_nova:              # bossunique_hollow (DIAMOND_SWORD) · RIGHT CLICK — one strong sonic pulse: burst damage + brief Darkness
+      damage: 10                  # per-mob burst (hard-clamped <=18, spine §3)
+      radius: 6.0                 # pulse radius in blocks
+      darkness-ticks: 60          # Darkness applied to struck mobs (60 = 3s; 0 disables)
+      cooldown-ms: 35000
+    gravity_well:           # bossunique_voidkeeper (NETHERITE_SWORD) · RIGHT CLICK — telegraphed pull-then-collapse (PvE-only)
+      damage: 12                  # collapse burst per mob (hard-clamped <=18, spine §3)
+      radius: 7.0                 # well radius in blocks
+      windup-ticks: 20            # telegraph/pull duration before the collapse (20 = 1s)
+      pull-strength: 0.9          # inward velocity applied to caught mobs each pull tick
+      knockback: 0.7              # outward knock on the collapse
+      cooldown-ms: 40000
+
+    # ---- R8 new-family tome ability dials (all optional; in-code defaults shown) ----
+    executioner:      { damage: 9.0, execute-damage: 18.0, execute-threshold: 0.35, range: 3.5, kill-refund-ms: 3000, cooldown-ms: 8000 }
+    reaving_charge:   { damage: 10.0, dash-power: 1.15, strike-radius: 3.0, cooldown-ms: 9000 }
+    warcry:           { duration-ticks: 140, strength-amp: 0, resistance-amp: 0, radius: 6.0, cooldown-ms: 16000 }
+    spear_wall:       { duration-ticks: 100, resistance-amp: 0, radius: 5.0, arc-degrees: 110.0, knockback: 0.8, slow-ticks: 40, cooldown-ms: 11000 }
+    pinning_thrust:   { damage: 8.0, range: 5.0, pin-ticks: 50, cooldown-ms: 8000 }
+    spear_flurry:     { damage-per-jab: 4.0, range: 5.0, width: 1.0, jabs: 3, jab-interval-ticks: 4, cooldown-ms: 8000 }
+    crashing_leap:    { up-power: 1.05, forward-power: 0.55, cooldown-ms: 9000 }
+    pulverize:        { damage: 12.0, range: 3.5, stun-ticks: 30, cooldown-ms: 8000 }
+    guardian_smash:   { duration-ticks: 120, resistance-amp: 1, absorption-hearts: 6.0, cooldown-ms: 12000 }
+    toxic_quarrel:    { arrow-damage: 6.0, venom-ticks: 100, cooldown-ms: 6000 }
+    tanglebolt:       { damage: 4.0, range: 16.0, root-ticks: 60, cooldown-ms: 8000 }
+    culling_bolt:     { damage: 8.0, execute-damage: 18.0, execute-threshold: 0.35, range: 20.0, kill-refund-ms: 3000, cooldown-ms: 7000 }
+    harpoon:          { damage: 5.0, range: 14.0, pull-power: 1.1, cooldown-ms: 7000 }
+    maelstrom:        { damage: 5.0, radius: 6.0, pull-power: 0.7, cooldown-ms: 10000 }
+    tidal_dash:       { dash-power: 1.3, cooldown-ms: 8000 }
+    shield_charge:    { damage: 4.0, dash-power: 1.2, plow-radius: 2.5, stun-ticks: 30, cooldown-ms: 9000 }
+    shield_slam:      { damage: 4.0, radius: 4.5, knockback: 0.8, stun-ticks: 30, cooldown-ms: 10000 }
+    last_stand:       { duration-ticks: 140, resistance-amp: 2, absorption-hearts: 8.0, regen-amp: 0, cooldown-ms: 40000 }
+    windrush:         { back-power: 0.9, up-power: 0.45, cooldown-ms: 7000 }
+
+    # ---- R8 Armor Rune + Stone sockets (all optional; in-code defaults shown) ----
+    socket:
+      anvil-xp-cost: 12            # XP levels to socket a rune/stone at the anvil
+      tick-interval-ticks: 10      # shared ticker: Ability-Stone CDR + rune passives + rune HUD
+      fortitude-hp-threshold: 0.40 # Fortitude Stone activates below this fraction of max health
+      rune:
+        enabled: true
+        damage-mult: 1.0           # global multiplier on ALL rune-dealt damage
+        cooldown-mult: 1.0         # global multiplier on ALL rune proc cooldowns
+      stone:
+        speed:     { per-piece: 0.03, cap: 0.03 }
+        swiftness: { per-piece: 0.01, cap: 0.04 }
+        vitality:  { per-piece: 1.0,  cap: 6.0 }
+        steadfast: { per-piece: 0.05, cap: 0.20 }
+        impact:    { per-piece: 0.15, cap: 0.60 }
+        haste:     { per-piece: 0.04, cap: 0.16 }
+        air:       { per-piece: 2.0,  cap: 2.0 }
+        current:   { per-piece: 0.15, cap: 0.30 }
+        flame:     { per-piece: 0.10, cap: 0.40 }
+        guard:     { per-piece: 0.02, cap: 0.08 }
+        feather:   { per-piece: 0.08, cap: 0.32 }
+        ward:      { per-piece: 0.04, cap: 0.16 }
+        fortitude: { per-piece: 0.05, cap: 0.20 }
+        precision: { per-piece: 0.04, cap: 0.16 }
+        recovery:  { per-piece: 0.10, cap: 0.40 }
+        ability:   { per-piece: 0.03, cap: 0.12 }
